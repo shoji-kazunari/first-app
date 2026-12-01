@@ -1,0 +1,75 @@
+# Xへの自動投稿。投稿予定は x-queue ブランチの queue/<日本時間の日付>.json に置く
+# （詳細は tools/x-post/post.mjs の冒頭コメント）。投稿したものは posted/ へ移して x-queue に戻す。
+name: X自動投稿
+
+on:
+  schedule:
+    # 毎日 19:47 JST（10:47 UTC）。夜の見られやすい時間帯の少し前。
+    - cron: "47 10 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "投稿する日付（YYYY-MM-DD、日本時間）。空なら今日"
+        required: false
+      dry_run:
+        description: "trueなら投稿せず内容だけ表示"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: x-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: スクリプトを取得（main）
+        uses: actions/checkout@v4
+
+      - name: 投稿予定を取得（x-queue）
+        id: queue
+        run: |
+          if git ls-remote --exit-code --heads origin x-queue >/dev/null; then
+            git fetch --depth=1 origin x-queue
+            git worktree add xq FETCH_HEAD
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "x-queue ブランチがまだありません。何もしません。"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.queue.outputs.exists == 'true'
+        with:
+          node-version: "22"
+
+      - name: 投稿
+        if: steps.queue.outputs.exists == 'true'
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          INPUT_DATE: ${{ github.event.inputs.date }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          args=("xq")
+          if [ -n "$INPUT_DATE" ]; then args+=("--date" "$INPUT_DATE"); fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then args+=("--dry-run"); fi
+          node tools/x-post/post.mjs "${args[@]}"
+
+      - name: 投稿済みを x-queue に記録
+        if: steps.queue.outputs.exists == 'true'
+        working-directory: xq
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "投稿済みに移動"
+            git push origin HEAD:x-queue
+          fi
