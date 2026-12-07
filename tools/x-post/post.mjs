@@ -3,6 +3,7 @@
 // 投稿予定は x-queue ブランチの queue/ に置く（サイトの配信物とは別ブランチなので、投稿前の
 // 下書きが gijipachi.jp 側に出ることはない）。1件 = 1つのJSON:
 //   queue/2026-12-02.json  { "text": "本文", "image": "2026-12-02.png" }   // imageは任意（queue/内の相対パス）
+//   本文にURL・ドメインを入れると止まる（URL付き投稿はAPI料金が約13倍のため）。入れる日だけ "allowUrl": true
 // 実行日（日本時間）と同じ日付のファイルがあれば投稿し、queue/ から posted/ へ移す。
 // 無ければ何もせず終わる（投稿しない日があっても失敗扱いにしない）。
 //
@@ -126,6 +127,11 @@ function jstDateString(now = new Date()) {
   return jst.toISOString().slice(0, 10);
 }
 
+// URL・ドメインらしき文字列を含むか（https://〜、www.〜、xxx.jp/xxx.com などの裸のドメイン）
+export function containsUrlLike(text) {
+  return /https?:\/\/|www\.|[a-z0-9-]+\.(?:jp|com|net|org|io|co|me|app|dev|info|xyz|ly|gl|gg|tv|link)(?![a-z0-9-])/i.test(text);
+}
+
 export function loadEntry(queueRoot, date) {
   const file = path.join(queueRoot, "queue", `${date}.json`);
   if (!fs.existsSync(file)) return null;
@@ -137,6 +143,16 @@ export function loadEntry(queueRoot, date) {
     0
   );
   if (weighted > 280) throw new Error(`${file}: 本文が長すぎます（重み付き${weighted}／上限280）`);
+  // X APIは「URLを含む投稿」を通常の投稿（$0.015）より大幅に高い料金（$0.200）で課金する
+  // （2026年12月時点の料金表）。ギジパチでは自動投稿はURLなしで運用すると決めたため、
+  // URLやドメインらしき文字列（Xは「gijipachi.jp」のような裸のドメインもリンクにする）が
+  // 入っていたら投稿しない。どうしても入れたい日だけ、JSONに "allowUrl": true を書く。
+  if (!entry.allowUrl && containsUrlLike(entry.text)) {
+    throw new Error(
+      `${file}: 本文にURL（またはドメイン）が含まれています。URL付き投稿は料金が高いため止めました。` +
+        `入れる場合は "allowUrl": true を指定してください`
+    );
+  }
   const imagePath = entry.image ? path.join(queueRoot, "queue", entry.image) : null;
   if (imagePath && !fs.existsSync(imagePath)) throw new Error(`${file}: 画像 ${entry.image} がありません`);
   return { file, entry, imagePath, weighted };
