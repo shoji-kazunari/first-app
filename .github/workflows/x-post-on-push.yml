@@ -1,0 +1,57 @@
+# Xへの自動投稿（投稿予定の追加で起動する版）。
+# GitHubの時間指定の起動（main側の x-post.yml の schedule）が、このリポジトリでは
+# 12/7・12/8と時間どおりに動かなかったため、x-queue に queue/ の投稿予定が push された
+# 時点で起動する。push で動くワークフローは、push されたブランチ（x-queue）にある
+# ワークフローファイルが使われるので、このファイルは x-queue ブランチに置いている。
+# 投稿スクリプトは main の tools/x-post/post.mjs を使う（中身は main 側と同じ流れ）。
+# 投稿後の「投稿済みに移動」のpushは GITHUB_TOKEN で行うため、再起動はしない。
+name: X自動投稿（投稿予定の追加で起動）
+
+on:
+  push:
+    branches: [x-queue]
+    paths: ["queue/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: x-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: スクリプトを取得（main）
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 投稿予定を取得（x-queue）
+        run: |
+          git fetch --depth=1 origin x-queue
+          git worktree add xq FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 投稿
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+        run: node tools/x-post/post.mjs xq
+
+      - name: 投稿済みを x-queue に記録
+        working-directory: xq
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "投稿済みに移動"
+            git push origin HEAD:x-queue
+          fi
