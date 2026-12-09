@@ -66,6 +66,7 @@ function loadSite() {
   });
 
   run(path.join(ROOT, "assets", "js", "core", "config.js"));
+  run(path.join(ROOT, "assets", "js", "core", "format.js"));
 
   const machines = [];
   context.PachiSim.machineRegistry = {
@@ -82,6 +83,7 @@ function loadSite() {
 
   return {
     machines,
+    format: context.PachiSim.format,
     siteTitle: context.PachiSim.config.siteTitle,
     siteBaseUrl: context.PachiSim.config.siteBaseUrl,
   };
@@ -120,14 +122,105 @@ function withCanonical(html, relativePath, siteBaseUrl) {
   return html.replace(CANONICAL_PATTERN, `<link rel="canonical" href="${url}">`);
 }
 
-function renderPage(template, machine, siteTitle, canonicalUrl) {
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// 見出しに出す基本確率。machine.js の見出しと同じ決め方（displayProbability優先）。
+function baseProbabilityLabel(machine, format) {
+  const base = machine.states[machine.baseStateId];
+  const p = base.displayProbability != null ? base.displayProbability : base.probability;
+  return format.probabilityFraction(p);
+}
+
+// 新しい順（導入日の降順、同日は名前順）
+function byReleaseDesc(a, b) {
+  const da = a.releaseDate || "";
+  const db = b.releaseDate || "";
+  if (da !== db) return da < db ? 1 : -1;
+  return a.name.localeCompare(b.name, "ja");
+}
+
+// 機種へのリンク行（TOPの一覧と同じ見た目 .machine-link）。hrefPrefix はそのページから見たサイト直下
+function machineLinkItem(machine, format, hrefPrefix) {
+  return (
+    `<a class="machine-link" href="${hrefPrefix}machines/${machine.slug}/">` +
+    `<span class="machine-link__name">${escapeHtml(machine.name)}` +
+    `<span class="machine-link__prob">${baseProbabilityLabel(machine, format)}</span></span></a>`
+  );
+}
+
+// 機種ページ下部の「ほかの機種」。JSを実行しない検索エンジンにも機種同士のつながりが
+// 見えるよう、生成時に静的なリンクとして埋める。同じメーカーの新しい順に最大8台、
+// 足りなければ全体の新台で埋める。
+function renderRelated(machine, machines, format) {
+  const others = machines.filter((m) => m.slug !== machine.slug).sort(byReleaseDesc);
+  const sameMaker = others.filter((m) => m.manufacturer.name === machine.manufacturer.name).slice(0, 8);
+  const picked = sameMaker.slice();
+  for (const m of others) {
+    if (picked.length >= 8) break;
+    if (!picked.includes(m)) picked.push(m);
+  }
+  const heading = sameMaker.length === picked.length
+    ? `${escapeHtml(machine.manufacturer.name)}のほかの機種`
+    : "ほかの機種";
+  return [
+    `      <section class="card" aria-label="ほかの機種">`,
+    `        <h3 class="card__heading">${heading}</h3>`,
+    `        <div class="related-machines">`,
+    ...picked.map((m) => `          ${machineLinkItem(m, format, "../../")}`),
+    `        </div>`,
+    `      </section>`,
+  ].join("\n");
+}
+
+// <head>に足すSNSカード（OGP）と構造化データ（パンくず）
+function renderHeadMeta(machine, siteTitle, siteBaseUrl, canonicalUrl, pageTitle, description) {
+  const base = siteBaseUrl.replace(/\/+$/, "");
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: siteTitle, item: `${base}/` },
+      { "@type": "ListItem", position: 2, name: machine.name, item: canonicalUrl },
+    ],
+  };
+  return [
+    `  <meta property="og:type" content="article">`,
+    `  <meta property="og:site_name" content="${escapeHtml(siteTitle)}">`,
+    `  <meta property="og:title" content="${escapeHtml(pageTitle)}">`,
+    `  <meta property="og:description" content="${escapeHtml(description)}">`,
+    `  <meta property="og:url" content="${canonicalUrl}">`,
+    `  <meta property="og:image" content="${base}/assets/img/logo-gijipachi-wordmark.png">`,
+    `  <meta name="twitter:card" content="summary">`,
+    `  <script type="application/ld+json">${JSON.stringify(breadcrumb).replace(/</g, "\\u003c")}</script>`,
+  ].join("\n");
+}
+
+function renderPage(template, machine, machines, format, siteTitle, siteBaseUrl, canonicalUrl) {
+  // 検索は「機種名 シミュレーター」「機種名 スペック」で来るので、その語をタイトルに入れる
+  const pageTitle = `${machine.name} シミュレーター・スペック（${machine.manufacturer.name}） | ${siteTitle}`;
+  const description = describeMachine(machine);
   return template
+    .split("{{PAGE_TITLE}}").join(escapeHtml(pageTitle))
+    .split("{{HEAD_META}}").join(renderHeadMeta(machine, siteTitle, siteBaseUrl, canonicalUrl, pageTitle, description))
+    .split("{{HEADING}}").join(escapeHtml(`${machine.name}（${baseProbabilityLabel(machine, format)}）`))
+    .split("{{RELEASE_LABEL}}").join(format.releaseDateLabel(machine.releaseDate))
+    // rules は machine.js でも innerHTML でそのまま流し込んでいる（書式タグを含みうる）ので同じ扱い
+    .split("{{RULES}}").join(machine.rules.map((r) => `<li>${r}</li>`).join(""))
+    .split("{{HIGHLIGHTS_HIDDEN}}").join(machine.highlights ? "" : " hidden")
+    .split("{{HIGHLIGHTS}}").join(machine.highlights ? escapeHtml(machine.highlights) : "")
+    .split("{{RELATED}}").join(renderRelated(machine, machines, format))
     .split("{{SLUG}}").join(machine.slug)
     .split("{{NAME}}").join(machine.name)
     .split("{{MAKER}}").join(machine.manufacturer.name)
     .split("{{SITE_TITLE}}").join(siteTitle)
     .split("{{CANONICAL}}").join(canonicalUrl)
-    .split("{{DESCRIPTION}}").join(describeMachine(machine));
+    .split("{{DESCRIPTION}}").join(escapeHtml(description));
 }
 
 // マーカーで囲まれた機種データの読み込み行を差し替える。
@@ -158,6 +251,24 @@ function renderMachineScripts(currentHtml, machines, srcPrefix, label) {
   );
 }
 
+// TOPの「新台」欄（new-machines:start/end の間）。導入日の新しい順に12台を静的リンクで並べる。
+// TOPの機種一覧はJSで描くため、ここが無いとJSを実行しない検索エンジンからは
+// TOPから機種ページへのリンクが1本も見えない。
+const NEW_MARKER_START = "<!-- new-machines:start -->";
+const NEW_MARKER_END = "<!-- new-machines:end -->";
+function renderNewMachines(currentHtml, machines, format) {
+  const startIdx = currentHtml.indexOf(NEW_MARKER_START);
+  const endIdx = currentHtml.indexOf(NEW_MARKER_END);
+  if (startIdx < 0 || endIdx < 0) return currentHtml;
+  const latest = machines.slice().sort(byReleaseDesc).slice(0, 12);
+  const lines = latest.map((m) => `        ${machineLinkItem(m, format, "")}`);
+  return (
+    currentHtml.slice(0, startIdx + NEW_MARKER_START.length) +
+    "\n" + lines.join("\n") + "\n        " +
+    currentHtml.slice(endIdx)
+  );
+}
+
 // 検索エンジン向けのsitemap.xml。全ページのURLをcanonicalと同じ組み立て方で列挙する。
 // tests/ は開発用の検査ページなので含めない（robots.txtでも別途アクセスを止めている）。
 function buildSitemap(machines, siteBaseUrl) {
@@ -184,7 +295,7 @@ function buildRobotsTxt(siteBaseUrl) {
 
 function main() {
   const checkOnly = process.argv.includes("--check");
-  const { machines, siteTitle, siteBaseUrl } = loadSite();
+  const { machines, format, siteTitle, siteBaseUrl } = loadSite();
   const template = fs.readFileSync(TEMPLATE_PATH, "utf8");
 
   const outputs = machines.map((machine) => {
@@ -192,13 +303,17 @@ function main() {
     return {
       label: machine.name,
       filePath: path.join(ROOT, relativePath),
-      content: renderPage(template, machine, siteTitle, canonicalUrlFor(relativePath, siteBaseUrl)),
+      content: renderPage(
+        template, machine, machines, format, siteTitle, siteBaseUrl,
+        canonicalUrlFor(relativePath, siteBaseUrl)
+      ),
     };
   });
 
   MACHINE_LIST_PAGES.forEach(({ relativePath, srcPrefix, label }) => {
     const filePath = path.join(ROOT, relativePath);
-    const html = fs.readFileSync(filePath, "utf8");
+    let html = fs.readFileSync(filePath, "utf8");
+    if (relativePath === "index.html") html = renderNewMachines(html, machines, format);
     outputs.push({
       label: `${label}（機種データの読み込み行・canonical）`,
       filePath,
