@@ -29,13 +29,13 @@
 // 記載も無い）と判断できるため、rounds:1・balls:0の明示的なオーバーライドで表現した
 // （e-nanatai3.js等と同じ扱い）。
 //
-// 【鳳凰院凶真ZONEの内部構造は未公開・推定で実装】
-// 概要ページには鳳凰院凶真ZONE（時短10000回、事実上無期限）に突入することと、その突入率
-// （RUSH 0 HYPER中の4.0%）しか記載が無く、突入後の当り振り分け自体は個別ページ
-// （RUSH 0 HYPER概要等）に記載があると思われるが、この概要ページには含まれていなかった。
-// 最上位ステージであり格上げ先が無いことから、RUSH 0 HYPERと同じ３R/10R比率（48%/48%）を
-// 維持しつつ、残り4%はタイムリープで自分自身へ戻る（p-ultramanmebius.jsのrushFatherと
-// 同じ「最上位は自分へ戻る」パターン）と仮定して実装した。
+// 【鳳凰院凶真ZONEの扱い（2026-12-10修正、仮定を含む）】
+// ZONEは時短10000回（本文「実質次回まで」、ゲームフロー図「電サポ次回まで」）。
+// 以前はZONE中の当たりが全部ZONEへ戻り、一度入ると通常へ二度と戻らない作りになっていた。
+// ゲームフロー図（p_steinsgate0_99_ds-gazou195）ではRUSH 0 HYPERとZONEが上下の矢印で
+// 行き来しているため、ZONE中の当たりの後はRUSH 0 HYPERへ戻すようにした。
+// ZONE中の当たりの振り分けそのものは1gekiに個別の円グラフが無いため、RUSH 0 HYPER中と同じ
+// （3R 48%・10R 48%・タイムリープ4%）と仮定した。タイムリープはHYPER中と同じくZONEへ。
 //
 // 【spinsPer1000Yenについて・要確認】
 // 「デカスタ」搭載で「変動効率が大幅アップ」との記載があるが、具体的な回転数の記載が
@@ -182,15 +182,15 @@ PachiSim.machineRegistry.register({
       isRushEntry: true,
       onHit: {
         outcomes: [
-          { weight: 0.48, rounds: 3, balls: 270, nextState: "houououinZone", tag: "continue3r" },
-          { weight: 0.48, rounds: 10, balls: 900, nextState: "houououinZone", tag: "continue10r" },
+          { weight: 0.48, rounds: 3, balls: 270, nextState: "rush0Hyper", tag: "zoneToHyper3r", resultNote: "RUSH 0 HYPERへ" },
+          { weight: 0.48, rounds: 10, balls: 900, nextState: "rush0Hyper", tag: "zoneToHyper10r", resultNote: "RUSH 0 HYPERへ" },
           {
             weight: 0.04,
             rounds: 1,
             balls: 0,
             nextState: "houououinZone",
-            tag: "timeLeapContinue",
-            resultNote: "タイムリープ",
+            tag: "zoneTimeLeap",
+            resultNote: "タイムリープ、鳳凰院凶真ZONE",
           },
         ],
       },
