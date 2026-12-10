@@ -42,6 +42,7 @@ const STATIC_PAGES = [
   path.join("naniutsu", "index.html"),
   path.join("about", "index.html"),
   path.join("unei", "index.html"),
+  path.join("guide", "index.html"),
 ];
 
 // 機種データの読み込み行（machines:start/end）を持つページ。
@@ -341,6 +342,7 @@ function buildSitemap(machines, siteBaseUrl) {
     path.join("naniutsu", "index.html"),
     path.join("about", "index.html"),
     path.join("unei", "index.html"),
+    path.join("guide", "index.html"),
     path.join("privacy", "index.html"),
   ];
   const urls = relativePaths

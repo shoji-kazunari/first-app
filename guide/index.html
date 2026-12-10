@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3957598417529608"
+     crossorigin="anonymous"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>パチンコの確率ガイド：ハマり確率・ST継続率・平均連チャン数の求め方 | ギジパチ！</title>
+  <meta name="description" content="1/319.6で500回転ハマる確率は？ST100回・1/73.6の継続率は？パチンコの大当たり確率から、ハマり確率・ST継続率・平均連チャン数を計算する方法を、早見表つきで解説します。">
+  <link rel="canonical" href="https://gijipachi.jp/guide/">
+  <link rel="stylesheet" href="../assets/css/base.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="../index.html">
+      <img class="site-header__logo" src="../assets/img/logo-gijipachi-wordmark.png" alt="ギジパチ！ パチンコ疑似実践シミュレーター">
+    </a>
+  </header>
+  <div class="page">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="../index.html">TOP</a>
+      <span>&gt;</span>
+      <span>パチンコの確率ガイド</span>
+    </nav>
+
+    <main>
+      <h2 class="policy-title">パチンコの確率ガイド</h2>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">この記事で分かること</h3>
+        <p>
+          パチンコの「大当たり確率1/319.6」は、319.6回転ごとに必ず当たるという意味ではありません。
+          1回転ごとに、毎回同じ1/319.6の抽選を受けているだけです。前の回転の結果は次の回転に影響しないので、
+          500回転はずれていても、次の1回転で当たる確率はやはり1/319.6のままです。
+        </p>
+        <p>
+          このページでは、この「毎回同じ確率の抽選」という仕組みから、次の3つを計算する方法をまとめます。
+        </p>
+        <ul>
+          <li>ハマり確率（N回転まわしても1回も当たらない確率）</li>
+          <li>ST継続率（ST◯回のあいだに1回以上当たる確率）</li>
+          <li>平均連チャン数（継続率から、RUSHが平均何回続くか）</li>
+        </ul>
+      </section>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">ハマり確率の求め方</h3>
+        <p>
+          1回転ではずれる確率は「1 − 大当たり確率」です。N回転続けてはずれる確率は、それをN回かけ合わせた
+          「（1 − 大当たり確率）のN乗」になります。
+        </p>
+        <p>
+          たとえば1/319.6の台で500回転はずれ続ける確率は、（1 − 1/319.6）の500乗で約20.9%です。
+          およそ5回に1回は500回転以上ハマる計算で、決して珍しいことではありません。
+        </p>
+        <table class="sim-stats__table">
+          <caption>N回転まわしても1回も当たらない確率（早見表）</caption>
+          <thead>
+            <tr><th scope="col">大当たり確率</th><th scope="col">300回転</th><th scope="col">500回転</th><th scope="col">1000回転</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">1/99.9（甘デジ）</th><td>4.9%</td><td>0.7%</td><td>0.1%未満</td></tr>
+            <tr><th scope="row">1/199.8（ライトミドル）</th><td>22.2%</td><td>8.1%</td><td>0.7%</td></tr>
+            <tr><th scope="row">1/319.6（ミドル）</th><td>39.1%</td><td>20.9%</td><td>4.4%</td></tr>
+            <tr><th scope="row">1/349.9（ミドル）</th><td>42.4%</td><td>23.9%</td><td>5.7%</td></tr>
+          </tbody>
+        </table>
+        <p>
+          今打っている台の確率と回転数を入れて計算したいときは、
+          <a href="../yosou/">どこまでいくねん予想</a>が使えます。
+        </p>
+      </section>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">「確率分母の回転数」で当たるとは限らない</h3>
+        <p>
+          同じ計算を逆向きに使うと、「何回転までに半分の人が当たるか」も分かります。
+          1/319.6の台なら、半分の人は約221回転までに当たり、残りの半分はそれより多く回すことになります。
+          一方で、10人に1人は約735回転まで当たりません。
+        </p>
+        <table class="sim-stats__table">
+          <caption>半分の人が当たる回転数と、10人に1人がまだ当たっていない回転数</caption>
+          <thead>
+            <tr><th scope="col">大当たり確率</th><th scope="col">半分が当たる</th><th scope="col">10人に1人は未当選</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">1/99.9</th><td>約69回転</td><td>約229回転</td></tr>
+            <tr><th scope="row">1/199.8</th><td>約138回転</td><td>約459回転</td></tr>
+            <tr><th scope="row">1/319.6</th><td>約221回転</td><td>約735回転</td></tr>
+            <tr><th scope="row">1/349.9</th><td>約242回転</td><td>約805回転</td></tr>
+          </tbody>
+        </table>
+        <p>
+          平均すると確率分母ちょうど（1/319.6なら319.6回転）で当たりますが、早く当たる人が多く、
+          一部の人が大きくハマることで平均が引き上げられています。
+        </p>
+      </section>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">ST継続率の求め方</h3>
+        <p>
+          ST（スペシャルタイム）は、決められた回転数のあいだだけ高い確率で抽選する仕組みです。
+          継続率は「ST中に1回以上当たる確率」なので、ハマり確率の裏返しで
+          「1 −（1 − ST中の大当たり確率）のST回数乗」で求まります。
+        </p>
+        <table class="sim-stats__table">
+          <caption>計算例（このサイトの機種データから）</caption>
+          <thead>
+            <tr><th scope="col">機種と条件</th><th scope="col">計算した継続率</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><a href="../machines/e-godtennkuu/">eミリオンゴッド-天空の雷撃-</a>（1/73.6・ST100回）</th><td>約74.5%</td></tr>
+            <tr><th scope="row"><a href="../machines/e-danberu2-77ver/">eフィーバーダンベル何キロ持てる？2 77ver.</a>（1/66.9・ST61回）</th><td>約60.1%</td></tr>
+          </tbody>
+        </table>
+        <p>
+          どちらも公表されている継続率（約75%・約60%）とほぼ一致します。残保留での抽選などが加わる機種では、
+          ST回数に残保留の分を足して計算すると公表値に近づきます。
+        </p>
+      </section>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">平均連チャン数の求め方</h3>
+        <p>
+          RUSHの継続率がいつも同じなら、RUSH突入の当たりを含めた平均連チャン数は「1 ÷（1 − 継続率）」です。
+        </p>
+        <table class="sim-stats__table">
+          <caption>継続率と平均連チャン数</caption>
+          <thead>
+            <tr><th scope="col">継続率</th><th scope="col">平均連チャン数</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">60%</th><td>2.5連</td></tr>
+            <tr><th scope="row">70%</th><td>3.3連</td></tr>
+            <tr><th scope="row">75%</th><td>4.0連</td></tr>
+            <tr><th scope="row">80%</th><td>5.0連</td></tr>
+            <tr><th scope="row">90%</th><td>10.0連</td></tr>
+          </tbody>
+        </table>
+        <p>
+          継続率が80%から90%に上がると、平均連チャン数は5連から10連へ倍になります。
+          継続率の数%の差が、出玉に大きく響くのはこのためです。
+          ただし実際の機種は、当たりの種類によって次のST回数や継続率が変わることが多く、この式どおりにはなりません。
+          各機種ページの「シミュレーションで見る」欄では、そうした仕組みも含めて1万回試行した結果を載せています。
+        </p>
+      </section>
+
+      <section class="card policy-section">
+        <h3 class="card__heading">確率と上手に付き合うために</h3>
+        <p>
+          ここで計算した数字は、どれも「長く打てばこうなる」という平均の話です。短い時間では、
+          大きく勝つことも大きく負けることも普通に起こります。ハマり確率が示すとおり、
+          数百回転当たらないことは珍しくありません。遊ぶ金額は、なくなっても困らない範囲で先に決めておきましょう。
+        </p>
+        <p>
+          ギジパチ！のシミュレーターは、お金を使わずにその波を体験できるように作っています。
+          <a href="../index.html">TOP</a>から気になる機種を選んで試してみてください。
+        </p>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <p class="footer-links">
+        <a href="../about/">このサイトについて</a>
+        <a href="../unei/">運営者情報</a>
+        <a href="../privacy/">プライバシーポリシー</a>
+      </p>
+    </footer>
+  </div>
+
+  <script src="../assets/js/core/config.js"></script>
+  <script src="../assets/js/core/analytics.js"></script>
+</body>
+</html>
