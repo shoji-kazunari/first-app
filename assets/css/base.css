@@ -608,3 +608,43 @@ main > .action-row + .ad-slot {
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* 機種ページ「シミュレーションで見る◯◯」欄（tools/build-machine-pages.js が生成） */
+.sim-stats__text {
+  margin: 0 0 var(--space-3);
+  line-height: 1.8;
+}
+
+.sim-stats__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.sim-stats__table caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: var(--space-2);
+}
+
+.sim-stats__table th,
+.sim-stats__table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sim-stats__table th {
+  text-align: left;
+  font-weight: 400;
+}
+
+.sim-stats__table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-stats__note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
