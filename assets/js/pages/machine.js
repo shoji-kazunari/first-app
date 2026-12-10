@@ -62,7 +62,7 @@
       baseState.displayProbability != null ? baseState.displayProbability : baseState.probability;
     const probabilityLabel = PachiSim.format.probabilityFraction(baseProbability);
 
-    document.title = `${machine.name}（${machine.manufacturer.name}） | ${PachiSim.config.siteTitle}`;
+    // <title>は生成時に検索向けの文言で埋めてある（tools/build-machine-pages.js）ので、ここでは触らない
     els.machineName.textContent = `${machine.name}（${probabilityLabel}）`;
     els.manufacturerName.textContent = machine.manufacturer.name;
     els.releaseDate.textContent = PachiSim.format.releaseDateLabel(machine.releaseDate);

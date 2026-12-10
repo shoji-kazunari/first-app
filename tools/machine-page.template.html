@@ -5,9 +5,10 @@
      crossorigin="anonymous"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{NAME}}（{{MAKER}}） | {{SITE_TITLE}}</title>
+  <title>{{PAGE_TITLE}}</title>
   <meta name="description" content="{{DESCRIPTION}}">
   <link rel="canonical" href="{{CANONICAL}}">
+{{HEAD_META}}
   <link rel="stylesheet" href="../../assets/css/base.css">
   <link rel="stylesheet" href="../../assets/css/machine.css">
 </head>
@@ -30,9 +31,9 @@
 
     <main>
       <header class="machine-header">
-        <h2 id="machineName" class="machine-header__name"></h2>
-        <p id="manufacturerName" class="machine-header__maker"></p>
-        <p id="releaseDate" class="machine-header__release-date"></p>
+        <h2 id="machineName" class="machine-header__name">{{HEADING}}</h2>
+        <p id="manufacturerName" class="machine-header__maker">{{MAKER}}</p>
+        <p id="releaseDate" class="machine-header__release-date">{{RELEASE_LABEL}}</p>
       </header>
 
       <section class="card" aria-label="スペック・ゲームフロー">
@@ -41,13 +42,13 @@
             <span class="rules-summary__label">スペック・ゲームフロー</span>
             <span class="rules-summary__hint">タップで開閉</span>
           </summary>
-          <ul id="rulesList" class="rules-list"></ul>
+          <ul id="rulesList" class="rules-list">{{RULES}}</ul>
         </details>
       </section>
 
-      <section id="highlightsSection" class="card" aria-label="この機種の見どころ" hidden>
+      <section id="highlightsSection" class="card" aria-label="この機種の見どころ"{{HIGHLIGHTS_HIDDEN}}>
         <h3 class="card__heading">この機種の見どころ</h3>
-        <p id="machineHighlights" class="machine-highlights"></p>
+        <p id="machineHighlights" class="machine-highlights">{{HIGHLIGHTS}}</p>
       </section>
 
       <section class="card" aria-label="データランプ">
@@ -115,6 +116,7 @@
         <div id="machineRanking"></div>
       </section>
 
+{{RELATED}}
       <div id="adminAuthBar" class="admin-auth-bar"></div>
 
       <footer class="page-footer">
