@@ -3434,8 +3434,38 @@
   }
  },
  "p-oreimo": {
-  "key": "1b9cea228419dcdbf178924105f38ea1587dff00",
-  "stats": null
+  "key": "c55316050b7302841ab91ea85d2ca82f2ee79893",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 198.4657,
+   "avgInvestYen": 12404.10625,
+   "avgBalls": 2827.02,
+   "rushRate": 0.502,
+   "avgHitsInRush": 8.248804780876494,
+   "over10000": 0.0761,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.5556
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.1852
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.091
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.0921
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.0761
+    }
+   ]
+  }
  },
  "p-osubancyo-99": {
   "key": "8a79516ca963c6e657c59cd771b7af2fecf7e92e",
@@ -3744,8 +3774,38 @@
   }
  },
  "p-steinsgate0-99-ds": {
-  "key": "700f3062e2d3334d591c2a1c0dd5dec30a103421",
-  "stats": null
+  "key": "ec88ef2ec3c8dbc62542360835baf4f16082e259",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 98.2131,
+   "avgInvestYen": 6138.318749999999,
+   "avgBalls": 877.842,
+   "rushRate": 0.4975,
+   "avgHitsInRush": 2.858894472361809,
+   "over10000": 0.0049,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.7831
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.1673
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.0333
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.0114
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.0049
+    }
+   ]
+  }
  },
  "p-tensura129": {
   "key": "73ef3e8bad39d307cc9fa4ee079e1dc425e06240",

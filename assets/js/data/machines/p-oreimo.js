@@ -23,6 +23,13 @@
 // 再現できる（41+4=45、100+4=104、151+4=155）。上位RUSHの「次回まで」到達後は
 // mode:countUp・maxAttempts:nullの無期限状態として実装した）
 //
+// 【「次回まで」の次の当たり（2026-12-10修正）】
+// 以前は「次回まで」中の当たりが全部「次回まで」へ戻り、一度入ると通常へ二度と戻らない
+// 作りになっていた。1gekiの円グラフ「上位RUSH中」（p_oreimo-gazou4）は上位RUSHの
+// 「ST151回」と「次回まで」を分けておらず、ゲームフロー図（p_oreimo-gazou22）も上位RUSHを
+// 「ST151回+残保留4個 or 次回まで」の1つの状態として描いているため、「次回まで」中の
+// 当たりにも同じ「上位RUSH中」の振り分けを使う（90%でST151回+残保留4個へ、10%で再び次回まで）。
+//
 // 【出玉は「実獲得個数」を採用】
 // スペック表の実獲得個数をそのまま使用（8R: 約1200個/実獲得1120個、
 // 6R: 約900個/実獲得840個、4R: 約600個/実獲得560個、2R: 約300個/実獲得280個。
@@ -193,10 +200,18 @@ PachiSim.machineRegistry.register({
       isRushEntry: true,
       onHit: {
         outcomes: [
-          { weight: 0.25, rounds: 2, balls: 280, nextState: "jouiRushInfinite", tag: "continue2r" },
-          { weight: 0.25, rounds: 4, balls: 560, nextState: "jouiRushInfinite", tag: "continue4r" },
-          { weight: 0.25, rounds: 6, balls: 840, nextState: "jouiRushInfinite", tag: "continue6r" },
-          { weight: 0.25, rounds: 8, balls: 1120, nextState: "jouiRushInfinite", tag: "continue8r" },
+          { weight: 0.25, rounds: 2, balls: 280, nextState: "jouiRush", tag: "infToJoui2r", resultNote: "上位RUSH（ST151回）へ" },
+          { weight: 0.25, rounds: 4, balls: 560, nextState: "jouiRush", tag: "infToJoui4r", resultNote: "上位RUSH（ST151回）へ" },
+          { weight: 0.25, rounds: 6, balls: 840, nextState: "jouiRush", tag: "infToJoui6r", resultNote: "上位RUSH（ST151回）へ" },
+          { weight: 0.15, rounds: 8, balls: 1120, nextState: "jouiRush", tag: "infToJoui8r", resultNote: "上位RUSH（ST151回）へ" },
+          {
+            weight: 0.1,
+            rounds: 8,
+            balls: 1120,
+            nextState: "jouiRushInfinite",
+            tag: "infAgain",
+            resultNote: "上位RUSH（次回まで）",
+          },
         ],
       },
       onExhausted: null,
