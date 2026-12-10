@@ -26,6 +26,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { computeAllWithCache, CYCLES } = require("./machine-stats");
 
 const ROOT = path.resolve(__dirname, "..");
 const MACHINE_DATA_DIR = path.join(ROOT, "assets", "js", "data", "machines");
@@ -67,11 +68,17 @@ function loadSite() {
 
   run(path.join(ROOT, "assets", "js", "core", "config.js"));
   run(path.join(ROOT, "assets", "js", "core", "format.js"));
+  // 「シミュレーションで見る」欄の計算に、ブラウザと同じ抽選エンジンを使う
+  run(path.join(ROOT, "assets", "js", "core", "rng.js"));
+  run(path.join(ROOT, "assets", "js", "core", "stateEngine.js"));
 
   const machines = [];
+  const machineFiles = new Map(); // slug -> データファイルのパス（統計のキャッシュキーに使う）
+  let currentFile = null;
   context.PachiSim.machineRegistry = {
     register(machine) {
       machines.push(machine);
+      machineFiles.set(machine.slug, currentFile);
       return machine;
     },
   };
@@ -79,10 +86,15 @@ function loadSite() {
   fs.readdirSync(MACHINE_DATA_DIR)
     .filter((f) => f.endsWith(".js"))
     .sort()
-    .forEach((f) => run(path.join(MACHINE_DATA_DIR, f)));
+    .forEach((f) => {
+      currentFile = path.join(MACHINE_DATA_DIR, f);
+      run(currentFile);
+    });
 
   return {
     machines,
+    machineFiles,
+    PachiSim: context.PachiSim,
     format: context.PachiSim.format,
     siteTitle: context.PachiSim.config.siteTitle,
     siteBaseUrl: context.PachiSim.config.siteBaseUrl,
@@ -178,6 +190,55 @@ function renderRelated(machine, machines, format) {
   ].join("\n");
 }
 
+function formatInt(n) {
+  return Math.round(n).toLocaleString("en-US");
+}
+function formatPercent(rate) {
+  const p = rate * 100;
+  if (p > 0 && p < 0.1) return "0.1%未満";
+  return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`;
+}
+
+// 「シミュレーションで見る◯◯」欄。tools/machine-stats.js がエンジンで計算した数値を、
+// 文章と表にして機種ページへ埋め込む（このサイトにしか無い情報として）。
+// 数値が出せない機種（通常へ戻らない状態を持つ等）はnullで、欄ごと出さない。
+function renderSimStats(machine, st) {
+  if (!st) return "";
+  const name = escapeHtml(machine.name);
+  const spinsPer1000Yen = machine.spinsPer1000Yen || 16;
+  const balls = Math.round(st.avgBalls / 10) * 10;
+  const yen = Math.round(st.avgInvestYen / 100) * 100;
+  const sentences = [
+    `${name}を通常時から打ち始め、初当たりを引いて通常へ戻るまでを1回として、このサイトのシミュレーターで${formatInt(st.cycles)}回くり返しました。`,
+    `1回あたり、左打ちで平均約${formatInt(st.avgInvestSpins)}回転（1,000円で${spinsPer1000Yen}回転として約${formatInt(yen)}円）回し、平均約${formatInt(balls)}個の出玉を得ています。`,
+  ];
+  if (st.avgHitsInRush != null && st.rushRate > 0) {
+    sentences.push(`RUSHに入った回は、初当たりを含めて平均約${st.avgHitsInRush.toFixed(1)}回当たりました。`);
+  }
+  if (st.over10000 > 0) {
+    const oneIn = Math.round(1 / st.over10000);
+    sentences.push(`10,000個以上の一撃になったのは${formatPercent(st.over10000)}（およそ${formatInt(oneIn)}回に1回）でした。`);
+  } else {
+    sentences.push("今回の試行では、10,000個以上の一撃は出ませんでした。");
+  }
+  const rows = st.buckets
+    .map((b) => `            <tr><th scope="row">${b.label}</th><td>${formatPercent(b.rate)}</td></tr>`)
+    .join("\n");
+  return [
+    `      <section class="card sim-stats" aria-label="シミュレーションで見る${name}">`,
+    `        <h3 class="card__heading">シミュレーションで見る${name}</h3>`,
+    `        <p class="sim-stats__text">${sentences.join("")}</p>`,
+    `        <table class="sim-stats__table">`,
+    `          <caption>初当たり1回あたりの獲得出玉の分布</caption>`,
+    `          <tbody>`,
+    rows,
+    `          </tbody>`,
+    `        </table>`,
+    `        <p class="sim-stats__note">上の「スペック・ゲームフロー」の数値をもとにした確率計算の結果です。実機の結果や収支を保証するものではありません。</p>`,
+    `      </section>`,
+  ].join("\n");
+}
+
 // <head>に足すSNSカード（OGP）と構造化データ（パンくず）
 function renderHeadMeta(machine, siteTitle, siteBaseUrl, canonicalUrl, pageTitle, description) {
   const base = siteBaseUrl.replace(/\/+$/, "");
@@ -201,7 +262,7 @@ function renderHeadMeta(machine, siteTitle, siteBaseUrl, canonicalUrl, pageTitle
   ].join("\n");
 }
 
-function renderPage(template, machine, machines, format, siteTitle, siteBaseUrl, canonicalUrl) {
+function renderPage(template, machine, machines, format, simStats, siteTitle, siteBaseUrl, canonicalUrl) {
   // 検索は「機種名 シミュレーター」「機種名 スペック」で来るので、その語をタイトルに入れる
   const pageTitle = `${machine.name} シミュレーター・スペック（${machine.manufacturer.name}） | ${siteTitle}`;
   const description = describeMachine(machine);
@@ -214,6 +275,7 @@ function renderPage(template, machine, machines, format, siteTitle, siteBaseUrl,
     .split("{{RULES}}").join(machine.rules.map((r) => `<li>${r}</li>`).join(""))
     .split("{{HIGHLIGHTS_HIDDEN}}").join(machine.highlights ? "" : " hidden")
     .split("{{HIGHLIGHTS}}").join(machine.highlights ? escapeHtml(machine.highlights) : "")
+    .split("{{SIM_STATS}}").join(renderSimStats(machine, simStats))
     .split("{{RELATED}}").join(renderRelated(machine, machines, format))
     .split("{{SLUG}}").join(machine.slug)
     .split("{{NAME}}").join(machine.name)
@@ -295,7 +357,14 @@ function buildRobotsTxt(siteBaseUrl) {
 
 function main() {
   const checkOnly = process.argv.includes("--check");
-  const { machines, format, siteTitle, siteBaseUrl } = loadSite();
+  const { machines, machineFiles, PachiSim, format, siteTitle, siteBaseUrl } = loadSite();
+  const simStats = computeAllWithCache(
+    PachiSim,
+    machines.map((m) => ({ machine: m, filePath: machineFiles.get(m.slug) }))
+  );
+  if (simStats.recomputed > 0) {
+    console.log(`  シミュレーション統計を計算: ${simStats.recomputed}機種（各${CYCLES}回）`);
+  }
   const template = fs.readFileSync(TEMPLATE_PATH, "utf8");
 
   const outputs = machines.map((machine) => {
@@ -304,7 +373,7 @@ function main() {
       label: machine.name,
       filePath: path.join(ROOT, relativePath),
       content: renderPage(
-        template, machine, machines, format, siteTitle, siteBaseUrl,
+        template, machine, machines, format, simStats.stats.get(machine.slug), siteTitle, siteBaseUrl,
         canonicalUrlFor(relativePath, siteBaseUrl)
       ),
     };
@@ -335,6 +404,11 @@ function main() {
     label: "sitemap.xml",
     filePath: path.join(ROOT, "sitemap.xml"),
     content: buildSitemap(machines, siteBaseUrl),
+  });
+  outputs.push({
+    label: "シミュレーション統計のキャッシュ",
+    filePath: simStats.cachePath,
+    content: simStats.cacheContent,
   });
   outputs.push({
     label: "robots.txt",
