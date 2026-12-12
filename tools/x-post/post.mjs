@@ -2,7 +2,9 @@
 //
 // 投稿予定は x-queue ブランチの queue/ に置く（サイトの配信物とは別ブランチなので、投稿前の
 // 下書きが gijipachi.jp 側に出ることはない）。1件 = 1つのJSON:
-//   queue/2026-12-02.json  { "text": "本文", "image": "2026-12-02.png" }   // imageは任意（queue/内の相対パス）
+//   queue/2026-12-02.json  { "text": "本文", "image": "2026-12-02.png", "video": "2026-12-02.mp4" }
+//   image・videoは任意（queue/内の相対パス）。videoがあれば動画で投稿し、動画のアップロードに
+//   失敗したときはimageに切り替える（両方置いておくと安全）。動画はMP4（H.264）。
 //   本文にURL・ドメインを入れると止まる（URL付き投稿はAPI料金が約13倍のため）。入れる日だけ "allowUrl": true
 // 実行日（日本時間）と同じ日付のファイルがあれば投稿し、queue/ から posted/ へ移す。
 // 無ければ何もせず終わる（投稿しない日があっても失敗扱いにしない）。
@@ -106,6 +108,115 @@ async function uploadImage(keys, filePath) {
   throw new Error("画像のアップロードに失敗しました:\n" + errors.join("\n"));
 }
 
+// ---- 動画（チャンク分割アップロード） ----------------------------------------
+// 動画は一括アップロードできないため、INIT → APPEND → FINALIZE →（処理待ち）STATUS の順に送る。
+// v2 の新しいエンドポイント、v1.1 の command 方式の順に試す（画像と同じく、通った方を使う）。
+// OAuth 1.0a の署名には、クエリ文字列と x-www-form-urlencoded 本文のパラメータを含め、
+// JSON本文・multipart本文は含めない。
+async function xRequest(keys, method, baseUrl, { query = {}, form = null, json = null, multipart = null } = {}) {
+  const qs = new URLSearchParams(query).toString();
+  const url = qs ? `${baseUrl}?${qs}` : baseUrl;
+  const { header } = oauthHeader({ method, url: baseUrl, keys, extraParams: { ...query, ...(form || {}) } });
+  const headers = { Authorization: header };
+  let body;
+  if (json) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(json);
+  } else if (form) {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    body = new URLSearchParams(form).toString();
+  } else if (multipart) {
+    body = multipart;
+  }
+  const res = await fetch(url, { method, headers, body });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch (_) {}
+  if (!res.ok) throw new Error(`${method} ${baseUrl}: HTTP ${res.status} ${text.slice(0, 300)}`);
+  return data || {};
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CHUNK = 4 * 1024 * 1024;
+
+function processingInfo(data) {
+  return (data && ((data.data && data.data.processing_info) || data.processing_info)) || null;
+}
+
+async function waitProcessing(info, poll) {
+  // FINALIZE の応答に processing_info が無ければ、処理済みとして扱う
+  const started = Date.now();
+  while (info && info.state !== "succeeded") {
+    if (info.state === "failed") throw new Error("動画の処理に失敗しました: " + JSON.stringify(info.error || info));
+    if (Date.now() - started > 180000) throw new Error("動画の処理が3分たっても終わりませんでした");
+    await sleep(Math.max(1, info.check_after_secs || 2) * 1000);
+    info = processingInfo(await poll());
+  }
+}
+
+const videoStrategies = [
+  {
+    name: "v2",
+    async upload(keys, bytes, type) {
+      const init = await xRequest(keys, "POST", "https://api.x.com/2/media/upload/initialize", {
+        json: { media_type: type, total_bytes: bytes.length, media_category: "tweet_video" },
+      });
+      const id = String((init.data && (init.data.id || init.data.media_id_string)) || init.media_id_string || "");
+      if (!id) throw new Error("v2 initialize: 応答にmedia idがありません " + JSON.stringify(init).slice(0, 200));
+      for (let i = 0, seg = 0; i < bytes.length; i += CHUNK, seg++) {
+        const form = new FormData();
+        form.append("media", new Blob([bytes.subarray(i, i + CHUNK)], { type: "application/octet-stream" }), "chunk");
+        form.append("segment_index", String(seg));
+        await xRequest(keys, "POST", `https://api.x.com/2/media/upload/${id}/append`, { multipart: form });
+      }
+      const fin = await xRequest(keys, "POST", `https://api.x.com/2/media/upload/${id}/finalize`);
+      await waitProcessing(processingInfo(fin), () =>
+        xRequest(keys, "GET", "https://api.x.com/2/media/upload", { query: { command: "STATUS", media_id: id } })
+      );
+      return id;
+    },
+  },
+  {
+    name: "v1.1",
+    async upload(keys, bytes, type) {
+      const url = API_MEDIA_V11;
+      const init = await xRequest(keys, "POST", url, {
+        form: { command: "INIT", total_bytes: String(bytes.length), media_type: type, media_category: "tweet_video" },
+      });
+      const id = String(init.media_id_string || init.media_id || "");
+      if (!id) throw new Error("v1.1 INIT: 応答にmedia idがありません " + JSON.stringify(init).slice(0, 200));
+      for (let i = 0, seg = 0; i < bytes.length; i += CHUNK, seg++) {
+        const form = new FormData();
+        form.append("command", "APPEND");
+        form.append("media_id", id);
+        form.append("segment_index", String(seg));
+        form.append("media", new Blob([bytes.subarray(i, i + CHUNK)], { type: "application/octet-stream" }), "chunk");
+        await xRequest(keys, "POST", url, { multipart: form });
+      }
+      const fin = await xRequest(keys, "POST", url, { form: { command: "FINALIZE", media_id: id } });
+      await waitProcessing(processingInfo(fin), () => xRequest(keys, "GET", url, { query: { command: "STATUS", media_id: id } }));
+      return id;
+    },
+  },
+];
+
+async function uploadVideo(keys, filePath) {
+  const bytes = fs.readFileSync(filePath);
+  const errors = [];
+  for (const s of videoStrategies) {
+    try {
+      const id = await s.upload(keys, bytes, "video/mp4");
+      console.log(`動画をアップロードしました（${s.name}）`);
+      return id;
+    } catch (e) {
+      errors.push(`${s.name}: ${e.message}`);
+    }
+  }
+  throw new Error("動画のアップロードに失敗しました:\n" + errors.join("\n"));
+}
+
 async function createPost(keys, text, mediaId) {
   const body = { text };
   if (mediaId) body.media = { media_ids: [mediaId] };
@@ -155,7 +266,9 @@ export function loadEntry(queueRoot, date) {
   }
   const imagePath = entry.image ? path.join(queueRoot, "queue", entry.image) : null;
   if (imagePath && !fs.existsSync(imagePath)) throw new Error(`${file}: 画像 ${entry.image} がありません`);
-  return { file, entry, imagePath, weighted };
+  const videoPath = entry.video ? path.join(queueRoot, "queue", entry.video) : null;
+  if (videoPath && !fs.existsSync(videoPath)) throw new Error(`${file}: 動画 ${entry.video} がありません`);
+  return { file, entry, imagePath, videoPath, weighted };
 }
 
 function moveToPosted(queueRoot, loaded, postId) {
@@ -165,7 +278,9 @@ function moveToPosted(queueRoot, loaded, postId) {
   const record = { ...loaded.entry, postId, postedAt: new Date().toISOString() };
   fs.writeFileSync(path.join(postedDir, base), JSON.stringify(record, null, 2) + "\n");
   fs.unlinkSync(loaded.file);
-  if (loaded.imagePath) fs.renameSync(loaded.imagePath, path.join(postedDir, path.basename(loaded.imagePath)));
+  for (const p of [loaded.imagePath, loaded.videoPath]) {
+    if (p) fs.renameSync(p, path.join(postedDir, path.basename(p)));
+  }
 }
 
 // ---- main ----------------------------------------------------------------
@@ -181,13 +296,25 @@ async function main() {
     console.log(`${date} の投稿予定はありません。何もしません。`);
     return;
   }
-  console.log(`${date} の投稿予定: 本文${loaded.weighted}/280カウント、画像${loaded.imagePath ? "あり" : "なし"}`);
+  console.log(
+    `${date} の投稿予定: 本文${loaded.weighted}/280カウント、画像${loaded.imagePath ? "あり" : "なし"}、動画${loaded.videoPath ? "あり" : "なし"}`
+  );
   if (dryRun) {
     console.log("--- dry-run（投稿しません） ---\n" + loaded.entry.text);
     return;
   }
   const keys = readKeys();
-  const mediaId = loaded.imagePath ? await uploadImage(keys, loaded.imagePath) : null;
+  // 動画があれば動画を優先し、アップロードに失敗したら画像（あれば）に切り替えて投稿する。
+  let mediaId = null;
+  if (loaded.videoPath) {
+    try {
+      mediaId = await uploadVideo(keys, loaded.videoPath);
+    } catch (e) {
+      if (!loaded.imagePath) throw e;
+      console.error(e.message + "\n→ 画像に切り替えて投稿します");
+    }
+  }
+  if (!mediaId && loaded.imagePath) mediaId = await uploadImage(keys, loaded.imagePath);
   const postId = await createPost(keys, loaded.entry.text, mediaId);
   console.log(`投稿しました: https://x.com/i/web/status/${postId}`);
   moveToPosted(queueRoot, loaded, postId);
