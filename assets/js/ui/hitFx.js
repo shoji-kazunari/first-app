@@ -218,27 +218,45 @@ PachiSim.hitFx = (function () {
     tone(ac, freqs[0] / 2, start, dur, "square", gain * 0.6, 0, 0, driveIn);
   }
 
-  // 「キュイーン」：一気に上がるスイープを細かく揺らす
+  // 「キュイーン」：音程が一気に駆け上がり（キュ）、高いところで細かく揺れながら伸びる（イーン）。
+  // 音量は伸びている間は保ち、最後だけ消していく。最初から減衰させると、
+  // 音程が上がりきる前に音が消えて「キュ」しか聞こえなくなる。
   function kyuin(ac, start, dur, gain, from = 320, to = 2600, pan = 0) {
-    const o = ac.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(from, start);
-    o.frequency.exponentialRampToValueAtTime(to, start + dur * 0.8);
-    const lfo = ac.createOscillator();
-    lfo.frequency.value = 32;
-    const depth = ac.createGain();
-    depth.gain.value = to * 0.05;
-    lfo.connect(depth).connect(o.frequency);
+    const rise = Math.min(0.16, dur * 0.3);
+    const end = start + dur;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + 0.012);
+    g.gain.setValueAtTime(gain, start + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
     const f = ac.createBiquadFilter();
     f.type = "lowpass";
-    f.frequency.value = 6000;
-    const g = ac.createGain();
-    env(ac, g, start, 0.02, gain, dur);
-    o.connect(f).connect(g).connect(outlet(ac, pan));
-    o.start(start);
+    f.frequency.value = 7000;
+    f.connect(g).connect(outlet(ac, pan));
+
+    // 揺れ（ビブラート）は上がりきってから深くする
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = 30;
+    const depth = ac.createGain();
+    depth.gain.setValueAtTime(0, start);
+    depth.gain.linearRampToValueAtTime(to * 0.035, start + rise + 0.03);
+    lfo.connect(depth);
+
+    // 鋸波と矩形波を少しずらして重ね、太くする
+    [["sawtooth", 0], ["square", 8]].forEach(([type, cents]) => {
+      const o = ac.createOscillator();
+      o.type = type;
+      o.detune.value = cents;
+      o.frequency.setValueAtTime(from, start);
+      o.frequency.exponentialRampToValueAtTime(to, start + rise);
+      o.frequency.linearRampToValueAtTime(to * 1.06, end); // 伸ばしながら少しだけ上ずらせる
+      depth.connect(o.frequency);
+      o.connect(f);
+      o.start(start);
+      o.stop(end + 0.02);
+    });
     lfo.start(start);
-    o.stop(start + dur + 0.02);
-    lfo.stop(start + dur + 0.02);
+    lfo.stop(end + 0.02);
   }
 
   // 溜め「シュワァァ」：ノイズと鋸波がせり上がる
@@ -437,8 +455,8 @@ PachiSim.hitFx = (function () {
     },
     // 確定告知「キュイーーン」：高音のスイープを、1オクターブ下の音で太く補強する
     kakutei(ac, t) {
-      kyuin(ac, t, 0.9, 0.6, 300, 2400);
-      kyuin(ac, t, 0.9, 0.35, 150, 1200);
+      kyuin(ac, t, 1.1, 0.3, 400, 2400);
+      kyuin(ac, t, 1.1, 0.18, 200, 1200);
       kick(ac, t, 160, 40, 0.3, 0.8);
     },
     // RUSH・連チャン終了：短調の和音が閉じていく（毎回の終わりなので控えめ）
