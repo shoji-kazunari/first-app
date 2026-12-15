@@ -131,7 +131,8 @@
       hitFx.reachEnd(match);
       hitFx.sfx(match ? "stopLast" : "reachMiss");
     };
-    reelDisplay.onStop = (pos) => hitFx.sfx(pos === "middle" ? "stopLast" : "stop");
+    reelDisplay.onStop = (pos) =>
+      hitFx.sfx(pos === "middle" ? "stopLast" : pos === "left" ? "stopL" : "stopR");
     const slumpGraph =
       PachiSim.ui.SlumpGraph && $("slumpGraph") ? new PachiSim.ui.SlumpGraph($("slumpGraph")) : { render() {} };
     const maxRounds = Math.max(...Object.keys(machine.payoutTable).map(Number));
