@@ -118,6 +118,11 @@
       els.investmentDisplay.innerHTML = investmentDisplayText(chargedThisAction);
     };
     const reelDisplay = new PachiSim.ui.ReelDisplay(els.reelDisplayEl);
+    // 大当たりの盛り上げ演出（フラッシュ・見出し・粒子・揺れ・効果音）と連チャンバッジ。
+    // 見た目だけの部品なので、読み込めていない場合は何もしない空の実装で代える。
+    const hitFx = PachiSim.hitFx
+      ? PachiSim.hitFx.create({ container: els.simulationArea, soundToggle: $("fxSoundToggle") })
+      : { celebrate() {}, setStreak() {}, clear() {} };
     const maxRounds = Math.max(...Object.keys(machine.payoutTable).map(Number));
     PachiSim.ui.renderAffiliateSection(els.affiliateSection, machine.relatedProducts || []);
 
@@ -892,6 +897,17 @@
         });
       }
 
+      if (outcome.type === "hit" && outcome.balls > 0) {
+        // RUSHに初めて入った当たりは一番派手に、出玉の多い当たり（3,000玉以上）がその次。
+        const tier = !wasRushEntered && nowRushEntered ? "rush" : outcome.balls >= 3000 ? "big" : "hit";
+        hitFx.celebrate({ tier, sub: `+${PachiSim.format.ball(outcome.balls)}` });
+      }
+      hitFx.setStreak(
+        session.streak && !streakResult.finished
+          ? { renchan: session.streak.hits.length, balls: session.streak.totalBalls }
+          : null
+      );
+
       if (streakResult.finished && streakResult.finishedStreak) {
         const balls = streakResult.finishedStreak.totalBalls;
         const renchan = PachiSim.streakTracker.renchanCount(streakResult.finishedStreak);
@@ -1029,6 +1045,8 @@
       hideResultPanel();
       holdQueue.reset();
       reelDisplay.reset();
+      hitFx.clear();
+      hitFx.setStreak(null);
       resetLiveCountersForState(machine.states[session.stateId]);
       renderAll();
     });
