@@ -287,7 +287,9 @@ PachiSim.hitFx = (function () {
   function playFanfare(tier) {
     const ac = ctx();
     if (!ac) return;
-    const t = ac.currentTime + 0.02;
+    // 中リールが止まってから一拍（約0.12秒）の無音を置いてから鳴らす。
+    // 「止まった→静か→ドン」の間があるほうが、当たった瞬間が際立つ
+    const t = ac.currentTime + 0.12;
     if (tier === "rush") {
       // キュインキュイン → 溜め＋スタッター → 落ち（ドゥーン＋シャーン）→ G G G C ＋ 駆け上がる粒 ＋ 左右のレーザー
       kyuin(ac, t, 0.3, 0.18, 320, 2600, -0.5);
@@ -345,96 +347,109 @@ PachiSim.hitFx = (function () {
     if (hot) noise(ac, t, 0.08, 0.12, "highpass", 7000);
   }
 
-  // リーチがかかった瞬間。段階が上がるほど派手に
+  // リーチがかかった瞬間（テンパイ音）。段階が上がるほど派手に。
+  // キュイン音はここでは使わない：最上位の「確定告知」専用にして、価値を下げないため。
   function playReachCue(tier) {
     const ac = ctx();
     if (!ac) return;
     const t = ac.currentTime + 0.01;
     if (tier === "hot") {
-      // 警報キュイン（左右）→ スタッター → 落ち ＋ 緊張感のある和音
-      kyuin(ac, t, 0.26, 0.2, 500, 2800, -0.6);
-      kyuin(ac, t + 0.27, 0.26, 0.2, 500, 2800, 0.6);
-      glitch(ac, t + 0.5, 660, 6, 0.03, 0.15);
-      const s = t + 0.7;
+      // 一瞬の無音（鳴っている鼓動などを止めた「間」）→ ドン＋シャーン → 警報音 → 緊張感のある和音
+      const s = t + 0.18;
       subDrop(ac, s, 0.9, 0.85);
-      kick(ac, s, 170, 40, 0.35, 0.9);
+      kick(ac, s, 170, 40, 0.35, 0.95);
       crash(ac, s, 1.0, 0.3);
-      supersaw(ac, [N.Ab4, N.C5, N.E5], s, 0.7, 0.14, 900); // 増三和音で「来るか!?」
-      zap(ac, s + 0.1, 0.07, -0.8);
-      zap(ac, s + 0.25, 0.07, 0.8);
+      for (let i = 0; i < 4; i++) {
+        tone(ac, i % 2 ? 660 : 990, s + 0.08 + i * 0.16, 0.15, "square", 0.12, 0, i % 2 ? 0.5 : -0.5);
+      }
+      supersaw(ac, [N.Ab4, N.C5, N.E5], s + 0.72, 0.7, 0.13, 900); // 増三和音で「来るか!?」
       return;
     }
     if (tier === "sp") {
-      riser(ac, t, 0.35, 0.2);
-      kyuin(ac, t + 0.05, 0.35, 0.14);
-      const s = t + 0.38;
+      // 溜め → ドン ＋ 短調の和音
+      riser(ac, t, 0.32, 0.2);
+      const s = t + 0.34;
       kick(ac, s, 150, 40, 0.3, 0.85);
-      subDrop(ac, s, 0.6, 0.6);
-      supersaw(ac, [N.A4, N.C5, N.E5], s, 0.5, 0.13, 900);
-      arp(ac, [N.A4, N.C5, N.E5], s + 0.05, 0.05, 6, 0.05);
+      subDrop(ac, s, 0.5, 0.5);
+      supersaw(ac, [N.A4, N.C5, N.E5], s, 0.45, 0.12, 900);
       return;
     }
-    // 通常リーチ：レーザー＋キュイン＋ドン
-    zap(ac, t, 0.08, 0, 2400, 300, 0.1);
-    kyuin(ac, t + 0.05, 0.22, 0.13, 400, 1800);
-    kick(ac, t + 0.25, 140, 45, 0.22, 0.65);
+    // 通常リーチ：明るい2音のテンパイ音＋軽いドン
+    tone(ac, 1318.5, t, 0.07, "square", 0.22, 0, -0.3);
+    tone(ac, 1760, t + 0.07, 0.14, "square", 0.22, 0, 0.3);
+    tone(ac, 659.25, t, 0.2, "sawtooth", 0.1);
+    kick(ac, t, 150, 50, 0.16, 0.55);
+  }
+
+  // リーチが外れたとき。普段のリーチは小さく「プスッ」で済ませ、
+  // SPリーチ・激アツのように期待させた後だけ、電源が落ちるように沈ませる
+  function playReachMiss(tier) {
+    const ac = ctx();
+    if (!ac) return;
+    const t = ac.currentTime + 0.01;
+    if (tier === "normal") {
+      tone(ac, 330, t, 0.12, "triangle", 0.12, 160);
+      return;
+    }
+    const o = ac.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(880, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.6);
+    const f = ac.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(5000, t);
+    f.frequency.exponentialRampToValueAtTime(200, t + 0.6);
+    const g = ac.createGain();
+    env(ac, g, t, 0.005, tier === "hot" ? 0.55 : 0.4, 0.65);
+    o.connect(f).connect(g).connect(crushIn);
+    o.start(t);
+    o.stop(t + 0.7);
   }
 
   // ---- 遊技中の細かい効果音 ----
-  // 回すたびに鳴るものは短くしている。
+  // 実機の音作りの基本は「信頼度と頻度」：毎回鳴る音ほど地味に、めったに鳴らない音ほど派手にする。
+  // そのため回すたびに鳴る START・停止・保留は短く控えめにしている。
   // 「速い」で連打されても重ならないよう、同じ音は最短間隔を空けて鳴らす。
   const SFX = {
-    // START：レーザーの「シュッ」＋叩く手応え
+    // START：短いクリック
     start(ac, t) {
-      zap(ac, t, 0.25, 0, 2600, 220, 0.07);
-      noise(ac, t, 0.05, 0.4, "bandpass", 2400);
-      kick(ac, t, 220, 70, 0.08, 2.0);
+      noise(ac, t, 0.035, 0.3, "bandpass", 2400);
+      kick(ac, t, 200, 80, 0.05, 1.0);
     },
-    // リール停止「ドッ」＋デジタルなクリック。左右のリールは音も左右に振る
+    // リール停止「カッ」。左右のリールは音も左右に振る
     stopL(ac, t) {
-      kick(ac, t, 240, 60, 0.08, 2.2);
-      tone(ac, 2400, t, 0.02, "square", 0.3, 0, -0.6);
+      kick(ac, t, 240, 70, 0.06, 1.4);
+      tone(ac, 2400, t, 0.015, "square", 0.18, 0, -0.6);
     },
     stopR(ac, t) {
-      kick(ac, t, 240, 60, 0.08, 2.2);
-      tone(ac, 2400, t, 0.02, "square", 0.3, 0, 0.6);
+      kick(ac, t, 240, 70, 0.06, 1.4);
+      tone(ac, 2400, t, 0.015, "square", 0.18, 0, 0.6);
     },
+    // 中リール（最後の停止）は少し重く「ドッ」
     stopLast(ac, t) {
-      kick(ac, t, 200, 45, 0.14, 3.0);
-      tone(ac, 1600, t, 0.03, "square", 0.3);
-      noise(ac, t, 0.05, 0.3, "lowpass", 1800);
+      kick(ac, t, 200, 50, 0.12, 2.2);
+      tone(ac, 1600, t, 0.025, "square", 0.2);
     },
-    // 保留が1つ貯まった：8bit風の「ピロッ」
+    // 保留が1つ貯まった：控えめな「ピッ」
     hold(ac, t) {
-      tone(ac, 2093, t, 0.03, "square", 0.5, 0, 0, crushIn);
-      tone(ac, 3136, t + 0.03, 0.05, "square", 0.45, 0, 0, crushIn);
+      tone(ac, 2093, t, 0.05, "square", 0.9);
+      tone(ac, 1046.5, t, 0.05, "triangle", 0.5); // 低い音で補強
     },
-    // リーチが外れた：電源が落ちるような「ヒュゥゥン↓」
-    reachMiss(ac, t) {
-      const o = ac.createOscillator();
-      o.type = "sawtooth";
-      o.frequency.setValueAtTime(880, t);
-      o.frequency.exponentialRampToValueAtTime(40, t + 0.6);
-      const f = ac.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.setValueAtTime(5000, t);
-      f.frequency.exponentialRampToValueAtTime(200, t + 0.6);
-      const g = ac.createGain();
-      env(ac, g, t, 0.005, 0.5, 0.65);
-      o.connect(f).connect(g).connect(crushIn);
-      o.start(t);
-      o.stop(t + 0.7);
+    // 確定告知「キュイーーン」：高音のスイープを、1オクターブ下の音で太く補強する
+    kakutei(ac, t) {
+      kyuin(ac, t, 0.9, 0.6, 300, 2400);
+      kyuin(ac, t, 0.9, 0.35, 150, 1200);
+      kick(ac, t, 160, 40, 0.3, 0.8);
     },
-    // RUSH・連チャン終了：短調の和音が電源ダウンのように閉じていく
+    // RUSH・連チャン終了：短調の和音が閉じていく（毎回の終わりなので控えめ）
     rushEnd(ac, t) {
-      supersaw(ac, [N.A4, N.C5, N.E5], t, 0.3, 0.11, 1200);
-      supersaw(ac, [N.F4, N.A4, N.C5], t + 0.32, 0.3, 0.11, 1000);
-      supersaw(ac, [N.E4, N.Ab4, N.B4], t + 0.64, 1.0, 0.11, 150);
-      tone(ac, 660, t + 0.64, 1.0, "sawtooth", 0.15, 50, 0, crushIn);
-      kick(ac, t + 0.64, 100, 38, 0.3, 0.5);
+      supersaw(ac, [N.A4, N.C5, N.E5], t, 0.3, 0.06, 1200);
+      supersaw(ac, [N.F4, N.A4, N.C5], t + 0.32, 0.3, 0.06, 1000);
+      supersaw(ac, [N.E4, N.Ab4, N.B4], t + 0.64, 1.0, 0.06, 150);
+      kick(ac, t + 0.64, 100, 38, 0.3, 0.45);
     },
   };
-  const SFX_MIN_GAP_MS = { stopL: 40, stopR: 40, stopLast: 40, hold: 60, start: 80 };
+  const SFX_MIN_GAP_MS = { stopL: 40, stopR: 40, stopLast: 40, hold: 60, start: 80, kakutei: 500 };
   const lastSfxAt = {};
   function playSfx(name) {
     const fn = SFX[name];
@@ -554,9 +569,11 @@ PachiSim.hitFx = (function () {
     const REACH_TITLES = { normal: "リーチ", sp: "SPリーチ", hot: "激アツ!!" };
     let reachLayer = null;
     let heartbeatTimer = null;
+    let reachTier = null;
 
     function reachStart(tier) {
       reachEnd();
+      reachTier = tier;
       container.dataset.reach = tier;
       const layer = document.createElement("div");
       layer.className = `fx-reach fx-reach--${tier}`;
@@ -573,9 +590,12 @@ PachiSim.hitFx = (function () {
       if (soundOn) {
         playReachCue(tier);
         if (tier !== "normal") {
+          // 鼓動はテンパイ音が鳴り終わってから始める（音を重ねず「間」を残す）
           const beat = () => playHeartbeat(tier === "hot");
-          beat();
-          heartbeatTimer = setInterval(beat, tier === "hot" ? 520 : 700);
+          heartbeatTimer = setTimeout(() => {
+            beat();
+            heartbeatTimer = setInterval(beat, tier === "hot" ? 520 : 700);
+          }, tier === "hot" ? 1300 : 750);
         }
         if (tier === "hot" && navigator.vibrate) {
           try {
@@ -590,8 +610,14 @@ PachiSim.hitFx = (function () {
       if (soundOn) playSfx(name);
     }
 
-    function reachEnd() {
-      if (heartbeatTimer) clearInterval(heartbeatTimer);
+    // match: true=当たり／false=外れ／null・省略=途中で打ち切り（音なし）
+    function reachEnd(match) {
+      if (match === false && reachTier && soundOn) playReachMiss(reachTier);
+      reachTier = null;
+      if (heartbeatTimer) {
+        clearTimeout(heartbeatTimer);
+        clearInterval(heartbeatTimer);
+      }
       heartbeatTimer = null;
       if (reachLayer) reachLayer.remove();
       reachLayer = null;

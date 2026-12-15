@@ -128,8 +128,8 @@
       : { celebrate() {}, setStreak() {}, clear() {}, reachStart() {}, reachEnd() {}, sfx() {} };
     reelDisplay.onReach = (tier) => hitFx.reachStart(tier);
     reelDisplay.onReachEnd = (match) => {
-      hitFx.reachEnd(match);
-      hitFx.sfx(match ? "stopLast" : "reachMiss");
+      hitFx.reachEnd(match); // 外れたときの音は、リーチの段階に合わせてhitFx側で鳴らす
+      if (match) hitFx.sfx("stopLast");
     };
     reelDisplay.onStop = (pos) =>
       hitFx.sfx(pos === "middle" ? "stopLast" : pos === "left" ? "stopL" : "stopR");
@@ -753,6 +753,10 @@
           reelResolveMs = base;
         }
 
+        // 確定告知「キュイーン」：当たる回の一部だけ、回り始めた瞬間に鳴らす（見た目と音だけ）。
+        // 実機でも最上位の告知音は「鳴ったら当たり」に限って使われるので、ハズレでは絶対に鳴らさない。
+        // 転落式の状態は当たりか転落かしかないので告知しない。
+        if (roll.hit && !isFallState && Math.random() < 0.15) hitFx.sfx("kakutei");
         reelDisplay.play(plan, timing);
         return { durationMs: reelResolveMs + SETTLE_MS };
       }

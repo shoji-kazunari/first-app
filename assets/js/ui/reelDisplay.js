@@ -74,6 +74,7 @@ PachiSim.ui.ReelDisplay = (function () {
 
   // リーチ演出の開始・終了を外（machine.jsのhitFx）へ知らせるための差し込み口。
   // onReach(tier) は左右が揃って中リールの減速が始まる瞬間、onReachEnd(match) は中リールが止まった瞬間。
+  // 途中で打ち切ったとき（リセット・次の変動開始）は match に null を渡す。
   ReelDisplay.prototype._endReach = function (match) {
     if (!this._inReach) return;
     this._inReach = false;
@@ -83,7 +84,7 @@ PachiSim.ui.ReelDisplay = (function () {
   // アイドル状態（3つとも「-」）に戻す
   ReelDisplay.prototype.reset = function () {
     this._clearTimers();
-    this._endReach(false);
+    this._endReach(null); // 途中で打ち切った（当落の音は鳴らさない）
     ["left", "middle", "right"].forEach((pos) => {
       const state = this._pos[pos];
       state.viewport.classList.add("is-idle");
@@ -178,7 +179,7 @@ PachiSim.ui.ReelDisplay = (function () {
 
   ReelDisplay.prototype.play = function (plan, timing, onDone) {
     this._clearTimers();
-    this._endReach(false);
+    this._endReach(null); // 途中で打ち切った（当落の音は鳴らさない）
     this.startSpin();
 
     const snapDuration = (delay) => Math.max(40, Math.min(280, Math.round(delay * 0.75)));
