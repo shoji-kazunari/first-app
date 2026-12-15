@@ -1195,3 +1195,93 @@
     opacity: 0;
   }
 }
+
+/* ============================================================
+   スランプグラフ（assets/js/ui/slumpGraph.js）
+   ============================================================ */
+.slump-graph {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: #14110e;
+  padding: var(--space-2) var(--space-1) var(--space-2);
+  overflow: hidden;
+}
+
+.slump-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.slump-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+
+.slump-zero {
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.slump-label {
+  fill: rgba(255, 255, 255, 0.55);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slump-line {
+  fill: none;
+  stroke: #ffd24a;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px rgba(255, 210, 74, 0.6));
+}
+
+.slump-area--plus {
+  fill: rgba(62, 207, 106, 0.28);
+}
+
+.slump-area--minus {
+  fill: rgba(255, 90, 90, 0.24);
+}
+
+.slump-dot.is-plus {
+  fill: #3ecf6a;
+}
+
+.slump-dot.is-minus {
+  fill: #ff6b6b;
+}
+
+.slump-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) var(--space-2) 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.slump-summary strong {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slump-summary .is-plus {
+  color: #3ecf6a;
+}
+
+.slump-summary .is-minus {
+  color: #ff6b6b;
+}
+
+.slump-empty {
+  margin: var(--space-4) var(--space-2);
+  text-align: center;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+}

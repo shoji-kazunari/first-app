@@ -76,6 +76,8 @@
     const dateKey = PachiSim.statsStore.todayKey();
     let stats = PachiSim.statsStore.load(slug);
     let historyEntries = PachiSim.historyStore.load(slug, dateKey);
+    // スランプグラフ（持ち玉の推移）。表示部品・記録部品が読み込めていない場合は何もしない。
+    let slumpPoints = PachiSim.slumpStore ? PachiSim.slumpStore.load(slug, dateKey) : [[0, 0]];
     let session = PachiSim.engine.createSession(machine);
     let speedModeIndex = 0;
     let isAnimating = false;
@@ -123,6 +125,8 @@
     const hitFx = PachiSim.hitFx
       ? PachiSim.hitFx.create({ container: els.simulationArea, soundToggle: $("fxSoundToggle") })
       : { celebrate() {}, setStreak() {}, clear() {} };
+    const slumpGraph =
+      PachiSim.ui.SlumpGraph && $("slumpGraph") ? new PachiSim.ui.SlumpGraph($("slumpGraph")) : { render() {} };
     const maxRounds = Math.max(...Object.keys(machine.payoutTable).map(Number));
     PachiSim.ui.renderAffiliateSection(els.affiliateSection, machine.relatedProducts || []);
 
@@ -387,6 +391,14 @@
       renderCurrentState(options);
       renderStats();
       renderDataLampLive();
+      slumpGraph.render(slumpPoints);
+    }
+
+    // 今の総通常回転数・持ち玉を、スランプグラフの1点として記録する
+    function recordSlumpPoint() {
+      if (!PachiSim.slumpStore) return;
+      const { mochidama } = mochidamaAndBalance();
+      slumpPoints = PachiSim.slumpStore.append(slug, dateKey, slumpPoints, stats.totalNormalSpins, mochidama);
     }
 
     // 状態が変わった（＝次のアクションを始める）ときの表示初期値。
@@ -819,6 +831,9 @@
       if (fromState.accruesInvestment) {
         stats.totalNormalSpins += outcome.attempts;
       }
+      // 当たる直前（回した分の玉が減った時点）の持ち玉。当たりならこのあと出玉を足した点も記録し、
+      // グラフ上で縦にジャンプさせる
+      recordSlumpPoint();
       // 集計は実際に回した回転数で行うので、貯まった保留の仮の数はここで手放す。
       // 消化されずに残った保留（当たった時点の待機列）の分だけ表示が先行していたのが、
       // ここで実回転数ベースへ揃う。差は最大でも保留3個分で、大当たり出玉の加算と
@@ -857,6 +872,7 @@
       if (outcome.type === "hit") {
         stats.totalHitCount += 1;
         stats.totalBalls += outcome.balls;
+        recordSlumpPoint();
         if (fromState.isBaseState || fromState.resetsStreak) stats.initialHitCount += 1;
 
         // 保存はここで済ませるが、データランプ上で「1回前」へ送るのは
@@ -1036,6 +1052,7 @@
       if (!ok) return;
       stats = PachiSim.statsStore.reset(slug);
       historyEntries = PachiSim.historyStore.reset(slug, dateKey);
+      if (PachiSim.slumpStore) slumpPoints = PachiSim.slumpStore.reset(slug, dateKey);
       session = PachiSim.engine.createSession(machine);
       currentStreakId = null;
       spinsCarriedOver = 0;
