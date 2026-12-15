@@ -170,6 +170,12 @@ PachiSim.ui.ReelDisplay = (function () {
   // 左右は短くキビキビ止め、中央（リーチ時）だけは1本の長いtransitionで
   // 「だんだん減速して目的の数字に収まる」動きを表現する
   // （細切れにstopAtを何度も呼ぶと、前のtransitionが終わる前に次で上書きされてカクつくため）。
+  // onStop(pos) はリールが止まりきった瞬間（効果音用）。リーチ中の中リールは onReachEnd が代わりになる
+  ReelDisplay.prototype._notifyStop = function (pos, afterMs) {
+    if (!this.onStop) return;
+    this._schedule(() => this.onStop(pos), afterMs);
+  };
+
   ReelDisplay.prototype.play = function (plan, timing, onDone) {
     this._clearTimers();
     this._endReach(false);
@@ -179,9 +185,11 @@ PachiSim.ui.ReelDisplay = (function () {
 
     this._schedule(() => {
       this.stopAt("left", plan.leftDigit, snapDuration(timing.leftDelay));
+      this._notifyStop("left", snapDuration(timing.leftDelay));
 
       this._schedule(() => {
         this.stopAt("right", plan.rightDigit, snapDuration(timing.rightDelay));
+        this._notifyStop("right", snapDuration(timing.rightDelay));
 
         if (plan.reach) {
           const reachTotal = timing.reachStepDelays.reduce((a, b) => a + b, 0);
@@ -196,6 +204,7 @@ PachiSim.ui.ReelDisplay = (function () {
         } else {
           this._schedule(() => {
             this.stopAt("middle", plan.middleDigit, snapDuration(timing.middleDelay));
+            this._notifyStop("middle", snapDuration(timing.middleDelay));
             // 通常はリーチにならなかった時点でハズレだが、転落式（noReach）では
             // リーチを挟まずに3つ揃うことがあるので、planの判定に従う
             if (plan.match) this._setHitGlow(true);

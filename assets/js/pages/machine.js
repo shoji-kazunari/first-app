@@ -114,6 +114,7 @@
     // 減らしたいので、消化（大台へ進む）時ではなくここで引く。
     // 電サポ中（accruesInvestment:false）の保留は玉が戻ってくるので消費しない。
     holdQueue.onCharge = () => {
+      hitFx.sfx("hold");
       const state = machine.states[session.stateId];
       if (!state || !state.accruesInvestment) return;
       chargedThisAction += 1;
@@ -124,9 +125,13 @@
     // 見た目だけの部品なので、読み込めていない場合は何もしない空の実装で代える。
     const hitFx = PachiSim.hitFx
       ? PachiSim.hitFx.create({ container: els.simulationArea, soundToggle: $("fxSoundToggle") })
-      : { celebrate() {}, setStreak() {}, clear() {}, reachStart() {}, reachEnd() {} };
+      : { celebrate() {}, setStreak() {}, clear() {}, reachStart() {}, reachEnd() {}, sfx() {} };
     reelDisplay.onReach = (tier) => hitFx.reachStart(tier);
-    reelDisplay.onReachEnd = (match) => hitFx.reachEnd(match);
+    reelDisplay.onReachEnd = (match) => {
+      hitFx.reachEnd(match);
+      hitFx.sfx(match ? "stopLast" : "reachMiss");
+    };
+    reelDisplay.onStop = (pos) => hitFx.sfx(pos === "middle" ? "stopLast" : "stop");
     const slumpGraph =
       PachiSim.ui.SlumpGraph && $("slumpGraph") ? new PachiSim.ui.SlumpGraph($("slumpGraph")) : { render() {} };
     const maxRounds = Math.max(...Object.keys(machine.payoutTable).map(Number));
@@ -609,6 +614,7 @@
     }
 
     function handleAction() {
+      hitFx.sfx("start");
       isAnimating = true;
       els.actionButton.textContent = "STOP";
       els.actionButton.dataset.mode = "stop";
@@ -951,6 +957,8 @@
       );
 
       if (streakResult.finished && streakResult.finishedStreak) {
+        // 連チャンが終わった締めの音（大当たりの音と重なる「最後の当たりで終了」の場合は鳴らさない）
+        if (outcome.type !== "hit") hitFx.sfx("rushEnd");
         const balls = streakResult.finishedStreak.totalBalls;
         const renchan = PachiSim.streakTracker.renchanCount(streakResult.finishedStreak);
         stats.maxIkkiBalls = Math.max(stats.maxIkkiBalls, balls);

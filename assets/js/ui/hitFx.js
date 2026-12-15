@@ -93,6 +93,52 @@ PachiSim.hitFx = (function () {
     notes.forEach((n, i) => tone(ac, n, t0 + i * 0.06, 0.1, tier === "hot" ? "sawtooth" : "square", 0.05));
   }
 
+  // ---- 遊技中の細かい効果音 ----
+  // 回すたびに鳴るものは耳障りにならないよう、音量を小さく・音を短くしている。
+  // 「速い」で連打されても重ならないよう、同じ音は最短間隔を空けて鳴らす。
+  const SFX = {
+    // START：レバーを叩いた手応え（低い「コッ」＋短い上昇音）
+    start(ac, t) {
+      tone(ac, 180, t, 0.05, "square", 0.05);
+      tone(ac, 660, t + 0.03, 0.06, "triangle", 0.04);
+    },
+    // リール停止：短いクリック。中リールだけ少し低くして「止まりきった」感を出す
+    stop(ac, t) {
+      tone(ac, 1200, t, 0.03, "square", 0.025);
+    },
+    stopLast(ac, t) {
+      tone(ac, 900, t, 0.04, "square", 0.03);
+    },
+    // 保留が1つ貯まった：小さな「ポン」
+    hold(ac, t) {
+      tone(ac, 1480, t, 0.05, "sine", 0.04);
+    },
+    // リーチが外れた：下がっていく2音
+    reachMiss(ac, t) {
+      tone(ac, G5, t, 0.12, "triangle", 0.05);
+      tone(ac, 392, t + 0.12, 0.22, "triangle", 0.05);
+    },
+    // RUSH・連チャン終了：ゆっくり下がる3音
+    rushEnd(ac, t) {
+      tone(ac, C6, t, 0.18, "triangle", 0.06);
+      tone(ac, G5, t + 0.2, 0.18, "triangle", 0.06);
+      tone(ac, C5, t + 0.4, 0.45, "triangle", 0.06);
+    },
+  };
+  const SFX_MIN_GAP_MS = { stop: 40, stopLast: 40, hold: 60 };
+  const lastSfxAt = {};
+  function playSfx(name) {
+    const fn = SFX[name];
+    if (!fn) return;
+    const now = Date.now();
+    const gap = SFX_MIN_GAP_MS[name] || 0;
+    if (gap && lastSfxAt[name] && now - lastSfxAt[name] < gap) return;
+    lastSfxAt[name] = now;
+    const ac = ctx();
+    if (!ac) return;
+    fn(ac, ac.currentTime + 0.005);
+  }
+
   function vibrate(tier) {
     if (!navigator.vibrate) return;
     const pattern = { hit: [60], big: [80, 50, 120], rush: [120, 60, 120, 60, 240] }[tier] || [60];
@@ -230,6 +276,11 @@ PachiSim.hitFx = (function () {
       }
     }
 
+    // 遊技中の細かい効果音（name は SFX のキー）。演出音がOFFなら何もしない
+    function sfx(name) {
+      if (soundOn) playSfx(name);
+    }
+
     function reachEnd() {
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       heartbeatTimer = null;
@@ -245,7 +296,7 @@ PachiSim.hitFx = (function () {
       reachEnd();
     }
 
-    return { celebrate, setStreak, clear, reachStart, reachEnd };
+    return { celebrate, setStreak, clear, reachStart, reachEnd, sfx };
   }
 
   return { create };
