@@ -124,7 +124,9 @@
     // 見た目だけの部品なので、読み込めていない場合は何もしない空の実装で代える。
     const hitFx = PachiSim.hitFx
       ? PachiSim.hitFx.create({ container: els.simulationArea, soundToggle: $("fxSoundToggle") })
-      : { celebrate() {}, setStreak() {}, clear() {} };
+      : { celebrate() {}, setStreak() {}, clear() {}, reachStart() {}, reachEnd() {} };
+    reelDisplay.onReach = (tier) => hitFx.reachStart(tier);
+    reelDisplay.onReachEnd = (match) => hitFx.reachEnd(match);
     const slumpGraph =
       PachiSim.ui.SlumpGraph && $("slumpGraph") ? new PachiSim.ui.SlumpGraph($("slumpGraph")) : { render() {} };
     const maxRounds = Math.max(...Object.keys(machine.payoutTable).map(Number));
@@ -700,13 +702,37 @@
         // にし、中リール（reachStepDelaysの減速）は速度を問わず今まで通り。
         const isFastMode = speedMode.id === "fast";
 
+        // リーチの段階（見た目だけ。抽選結果には影響しない）。当たりのときほど上の段階が出やすく、
+        // ハズレでもまれにSPリーチ・激アツになる。転落式はリーチの間が無いので段階を付けない。
+        let reachTier = "normal";
+        if (plan.reach && !isFallState) {
+          const r = Math.random();
+          reachTier = plan.match
+            ? r < 0.25
+              ? "hot"
+              : r < 0.75
+              ? "sp"
+              : "normal"
+            : r < 0.03
+            ? "hot"
+            : r < 0.25
+            ? "sp"
+            : "normal";
+        }
+        // 段階が上がるほど中リールの減速を長くして溜める。「速い」は待ち時間を延ばさない。
+        const REACH_STEPS = {
+          normal: [200, 350, 600],
+          sp: [300, 550, 1050],
+          hot: [350, 700, 1350],
+        };
+
         let timing;
         let reelResolveMs;
         if (plan.reach) {
-          const reachStepDelays = [200, 350, 600];
+          const reachStepDelays = isFastMode ? REACH_STEPS.normal : REACH_STEPS[reachTier];
           const leftDelay = 250;
           const rightDelay = isFastMode ? 0 : 250;
-          timing = { leftDelay, rightDelay, reachStepDelays };
+          timing = { leftDelay, rightDelay, reachStepDelays, reachTier };
           reelResolveMs = leftDelay + rightDelay + reachStepDelays.reduce((a, b) => a + b, 0);
         } else {
           const base = computeTickSplit(speedMode).emphasizeMs;

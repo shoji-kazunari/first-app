@@ -72,9 +72,18 @@ PachiSim.ui.ReelDisplay = (function () {
     this._timers = [];
   };
 
+  // リーチ演出の開始・終了を外（machine.jsのhitFx）へ知らせるための差し込み口。
+  // onReach(tier) は左右が揃って中リールの減速が始まる瞬間、onReachEnd(match) は中リールが止まった瞬間。
+  ReelDisplay.prototype._endReach = function (match) {
+    if (!this._inReach) return;
+    this._inReach = false;
+    if (this.onReachEnd) this.onReachEnd(match);
+  };
+
   // アイドル状態（3つとも「-」）に戻す
   ReelDisplay.prototype.reset = function () {
     this._clearTimers();
+    this._endReach(false);
     ["left", "middle", "right"].forEach((pos) => {
       const state = this._pos[pos];
       state.viewport.classList.add("is-idle");
@@ -97,6 +106,7 @@ PachiSim.ui.ReelDisplay = (function () {
   // 結果だけを即座に反映したいときに使う（揃った状態＝3つとも同じ数字にする）。
   ReelDisplay.prototype.showResult = function (leftDigit, rightDigit, middleDigit) {
     this._clearTimers();
+    this._endReach(true);
     ["left", "right", "middle"].forEach((pos) => {
       this._pos[pos].viewport.classList.remove("is-idle");
     });
@@ -162,6 +172,7 @@ PachiSim.ui.ReelDisplay = (function () {
   // （細切れにstopAtを何度も呼ぶと、前のtransitionが終わる前に次で上書きされてカクつくため）。
   ReelDisplay.prototype.play = function (plan, timing, onDone) {
     this._clearTimers();
+    this._endReach(false);
     this.startSpin();
 
     const snapDuration = (delay) => Math.max(40, Math.min(280, Math.round(delay * 0.75)));
@@ -174,8 +185,11 @@ PachiSim.ui.ReelDisplay = (function () {
 
         if (plan.reach) {
           const reachTotal = timing.reachStepDelays.reduce((a, b) => a + b, 0);
+          this._inReach = true;
+          if (this.onReach) this.onReach(timing.reachTier || "normal");
           this.stopAt("middle", plan.finalMiddleDigit, reachTotal);
           this._schedule(() => {
+            this._endReach(!!plan.match);
             if (plan.match) this._setHitGlow(true); // 3つ揃った（大当たり）ときだけ枠を光らせる
             if (onDone) onDone();
           }, reachTotal);

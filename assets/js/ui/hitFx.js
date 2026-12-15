@@ -74,6 +74,25 @@ PachiSim.hitFx = (function () {
     });
   }
 
+  // リーチ中の鼓動（低い音を2回ずつ）。SPリーチ・激アツで鳴らす
+  function playHeartbeat(hot) {
+    const ac = ctx();
+    if (!ac) return;
+    const t0 = ac.currentTime + 0.01;
+    const f = hot ? 98 : 82;
+    tone(ac, f, t0, 0.12, "sine", 0.35);
+    tone(ac, f * 0.9, t0 + 0.16, 0.14, "sine", 0.28);
+  }
+
+  // リーチがかかった瞬間の短い音（段階が上がるほど高く・鋭く）
+  function playReachCue(tier) {
+    const ac = ctx();
+    if (!ac) return;
+    const t0 = ac.currentTime + 0.01;
+    const notes = { normal: [E5, G5], sp: [G5, C6, E6], hot: [C6, E6, G6, C6 * 2] }[tier] || [E5, G5];
+    notes.forEach((n, i) => tone(ac, n, t0 + i * 0.06, 0.1, tier === "hot" ? "sawtooth" : "square", 0.05));
+  }
+
   function vibrate(tier) {
     if (!navigator.vibrate) return;
     const pattern = { hit: [60], big: [80, 50, 120], rush: [120, 60, 120, 60, 240] }[tier] || [60];
@@ -175,13 +194,58 @@ PachiSim.hitFx = (function () {
       badge.classList.add("fx-streak-badge--bump");
     }
 
+    // ---- リーチ演出 ----
+    // tier: "normal"（リーチ）／"sp"（SPリーチ）／"hot"（激アツ）。見た目だけで、抽選結果には関与しない。
+    const REACH_TITLES = { normal: "リーチ", sp: "SPリーチ", hot: "激アツ!!" };
+    let reachLayer = null;
+    let heartbeatTimer = null;
+
+    function reachStart(tier) {
+      reachEnd();
+      container.dataset.reach = tier;
+      const layer = document.createElement("div");
+      layer.className = `fx-reach fx-reach--${tier}`;
+      layer.setAttribute("aria-hidden", "true");
+      layer.innerHTML = `<span class="fx-reach__title">${REACH_TITLES[tier] || REACH_TITLES.normal}</span>`;
+      // 見出しは回転数の行に重ねる（状態名・確率の行は読めるまま残す）。
+      // 回転数の行は .simulation-area（position:relative）からの位置で測る
+      const counter = container.querySelector(".spin-counter");
+      if (counter) {
+        layer.style.paddingTop = `${Math.max(4, counter.offsetTop + counter.offsetHeight / 2 - 26)}px`;
+      }
+      container.appendChild(layer);
+      reachLayer = layer;
+      if (soundOn) {
+        playReachCue(tier);
+        if (tier !== "normal") {
+          const beat = () => playHeartbeat(tier === "hot");
+          beat();
+          heartbeatTimer = setInterval(beat, tier === "hot" ? 520 : 700);
+        }
+        if (tier === "hot" && navigator.vibrate) {
+          try {
+            navigator.vibrate([40, 80, 40]);
+          } catch (_) {}
+        }
+      }
+    }
+
+    function reachEnd() {
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+      if (reachLayer) reachLayer.remove();
+      reachLayer = null;
+      delete container.dataset.reach;
+    }
+
     function clear() {
       if (current) current.remove();
       current = null;
       container.classList.remove("fx-shake");
+      reachEnd();
     }
 
-    return { celebrate, setStreak, clear };
+    return { celebrate, setStreak, clear, reachStart, reachEnd };
   }
 
   return { create };

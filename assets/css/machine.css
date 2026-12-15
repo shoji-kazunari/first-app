@@ -1285,3 +1285,181 @@
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.5);
 }
+
+/* ============================================================
+   リーチ演出（hitFx.reachStart / reachEnd）
+   simulation-area に data-reach="normal|sp|hot" が付いている間だけ効く
+   ============================================================ */
+.fx-reach {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* SPリーチ以上は周りを暗くして、リールに目を集める */
+.fx-reach--sp,
+.fx-reach--hot {
+  background: radial-gradient(ellipse at 50% 58%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0.72) 75%);
+  animation: fx-reach-dim 0.35s ease-out;
+}
+
+.fx-reach--hot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 58%, rgba(255, 200, 40, 0.28) 0%, rgba(255, 200, 40, 0) 60%);
+  animation: fx-hot-pulse 0.52s ease-in-out infinite;
+}
+
+@keyframes fx-reach-dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fx-hot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fx-reach__title {
+  position: relative;
+  padding: 2px 22px;
+  border-radius: 999px;
+  min-width: 64%;
+  text-align: center;
+  background: rgba(6, 4, 8, 0.92);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #e8f6ff;
+  text-shadow: 0 0 6px #5ac8fa, 0 0 16px #2a8cff;
+  animation: fx-reach-title 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.fx-reach--sp .fx-reach__title {
+  font-size: 1.8rem;
+  color: #ffe9ec;
+  text-shadow: 0 0 6px #ff4d6d, 0 0 20px #ff1744, 0 2px 0 #6a0010;
+}
+
+.fx-reach--hot .fx-reach__title {
+  font-size: 2.1rem;
+  color: #fff6cf;
+  text-shadow: 0 0 6px #ffd24a, 0 0 22px #ff9d1a, 0 2px 0 #7a3c00;
+  animation: fx-reach-title 0.4s cubic-bezier(0.2, 1.5, 0.4, 1), fx-hot-shake 0.18s linear 0.4s infinite;
+}
+
+@keyframes fx-reach-title {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fx-hot-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-1.5px, 1px);
+  }
+  75% {
+    transform: translate(1.5px, -1px);
+  }
+}
+
+/* リールはリーチ演出の暗幕より手前に出す */
+.simulation-area[data-reach] .reel-display {
+  position: relative;
+  z-index: 4;
+}
+
+/* 中リールの枠を段階ごとの色で脈打たせる（左右は揃った数字を見せるため控えめに光らせる） */
+.simulation-area[data-reach] .reel-viewport[data-pos="middle"] {
+  animation: fx-reach-frame-normal 0.6s ease-in-out infinite;
+}
+
+.simulation-area[data-reach="sp"] .reel-viewport[data-pos="middle"] {
+  animation: fx-reach-frame-sp 0.45s ease-in-out infinite;
+}
+
+.simulation-area[data-reach="hot"] .reel-viewport[data-pos="middle"] {
+  animation: fx-reach-frame-hot 0.3s ease-in-out infinite;
+}
+
+.simulation-area[data-reach="sp"] .reel-viewport[data-pos="left"],
+.simulation-area[data-reach="sp"] .reel-viewport[data-pos="right"] {
+  box-shadow: 0 0 10px 2px rgba(255, 60, 90, 0.55);
+  border-color: rgba(255, 90, 110, 0.8);
+}
+
+.simulation-area[data-reach="hot"] .reel-viewport[data-pos="left"],
+.simulation-area[data-reach="hot"] .reel-viewport[data-pos="right"] {
+  box-shadow: 0 0 12px 3px rgba(255, 210, 74, 0.7);
+  border-color: rgba(255, 220, 110, 0.9);
+}
+
+@keyframes fx-reach-frame-normal {
+  0%,
+  100% {
+    border-color: rgba(90, 200, 250, 0.5);
+    box-shadow: 0 0 6px 1px rgba(90, 200, 250, 0.35);
+  }
+  50% {
+    border-color: rgba(150, 225, 255, 1);
+    box-shadow: 0 0 16px 4px rgba(90, 200, 250, 0.75);
+  }
+}
+
+@keyframes fx-reach-frame-sp {
+  0%,
+  100% {
+    border-color: rgba(255, 70, 100, 0.6);
+    box-shadow: 0 0 8px 2px rgba(255, 40, 80, 0.45);
+  }
+  50% {
+    border-color: rgba(255, 140, 160, 1);
+    box-shadow: 0 0 22px 6px rgba(255, 40, 80, 0.9);
+  }
+}
+
+@keyframes fx-reach-frame-hot {
+  0%,
+  100% {
+    border-color: rgba(255, 200, 60, 0.7);
+    box-shadow: 0 0 10px 3px rgba(255, 190, 40, 0.6);
+  }
+  50% {
+    border-color: rgba(255, 245, 190, 1);
+    box-shadow: 0 0 28px 8px rgba(255, 170, 20, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-reach--sp,
+  .fx-reach--hot,
+  .fx-reach--hot::before,
+  .fx-reach__title,
+  .simulation-area[data-reach] .reel-viewport[data-pos="middle"] {
+    animation: none;
+  }
+}
