@@ -32,100 +32,275 @@ PachiSim.hitFx = (function () {
   }
 
   // ---- 効果音（Web Audio） ------------------------------------------------
+  // パチンコ店の筐体音に寄せるため、次の3つで「重さ」と「派手さ」を出している。
+  //   ・打撃音：音程が急に下がるサイン波（ドン）＋ノイズ（ガシャ）
+  //   ・ブラス：少しずつずらした鋸波を3本重ね、フィルターを開閉する（パパパーン）
+  //   ・キュイン：鋸波を一気に上へスイープさせ、細かく揺らす
+  // 全体はリバーブ（ホールの響き）とコンプレッサー（音割れ防止）を通して出す。
   let audioCtx = null;
+  let busIn = null; // すべての音の入り口
+  let noiseBuf = null;
+
   function ctx() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       audioCtx = new AC();
+      buildBus(audioCtx);
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
   }
 
-  function tone(ac, freq, start, dur, type, gain) {
+  function buildBus(ac) {
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.2;
+    // 最後に音割れを防ぐリミッター
+    const limiter = ac.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.1;
+    comp.connect(limiter).connect(ac.destination);
+
+    busIn = ac.createGain();
+    busIn.gain.value = 0.6;
+    busIn.connect(comp);
+
+    // 短いホールリバーブ（減衰するノイズをインパルス応答にする）
+    try {
+      const len = Math.floor(ac.sampleRate * 1.1);
+      const ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+      const verb = ac.createConvolver();
+      verb.buffer = ir;
+      const wet = ac.createGain();
+      wet.gain.value = 0.22;
+      busIn.connect(verb).connect(wet).connect(comp);
+    } catch (_) {}
+
+    const nlen = Math.floor(ac.sampleRate * 1.0);
+    noiseBuf = ac.createBuffer(1, nlen, ac.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
+  }
+
+  function env(ac, g, start, attack, peak, dur) {
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(peak, start + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  }
+
+  // 単音。freqEnd を渡すと、その音程まで滑らせる
+  function tone(ac, freq, start, dur, type, gain, freqEnd) {
     const osc = ac.createOscillator();
     const g = ac.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, start);
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(gain, start + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    osc.connect(g).connect(ac.destination);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, start + dur);
+    env(ac, g, start, 0.005, gain, dur);
+    osc.connect(g).connect(busIn);
     osc.start(start);
     osc.stop(start + dur + 0.02);
   }
 
-  // 音名ごとの周波数（ド=C5基準の上行アルペジオで「当たった！」感を出す）
-  const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, E6 = 1318.5, G6 = 1568.0;
-  const FANFARE = {
-    hit: [[C5, 0], [E5, 0.07], [G5, 0.14], [C6, 0.21, 0.35]],
-    big: [[C5, 0], [E5, 0.06], [G5, 0.12], [C6, 0.18], [E6, 0.24], [G6, 0.3, 0.45]],
-    rush: [[G5, 0], [G5, 0.09], [G5, 0.18], [C6, 0.3, 0.2], [E6, 0.5, 0.2], [G6, 0.7, 0.6]],
+  // ノイズ（filterType: "highpass" / "lowpass" / "bandpass"）
+  function noise(ac, start, dur, gain, filterType, freq) {
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = filterType;
+    f.frequency.value = freq;
+    const g = ac.createGain();
+    env(ac, g, start, 0.002, gain, dur);
+    src.connect(f).connect(g).connect(busIn);
+    src.start(start);
+    src.stop(start + dur + 0.02);
+  }
+
+  // 打撃音「ドン」。スマホのスピーカーは低音がほぼ出ないので、
+  // 頭に高めの成分を短く重ねて、小さなスピーカーでも「叩いた」感じが聞こえるようにする
+  function kick(ac, start, from, to, dur, gain) {
+    tone(ac, from, start, dur, "sine", gain, to);
+    tone(ac, from * 2.2, start, Math.min(0.04, dur), "triangle", gain * 0.35, from);
+  }
+
+  // シンバルのような「シャーン」
+  function crash(ac, start, dur, gain) {
+    noise(ac, start, dur, gain, "highpass", 5000);
+    noise(ac, start, dur * 0.5, gain * 0.6, "bandpass", 2500);
+  }
+
+  // ブラス（和音）。freqs の各音を鋸波3本で鳴らし、フィルターを開いて閉じる
+  function brass(ac, freqs, start, dur, gain) {
+    const f = ac.createBiquadFilter();
+    f.type = "lowpass";
+    f.Q.value = 2;
+    f.frequency.setValueAtTime(500, start);
+    f.frequency.exponentialRampToValueAtTime(4200, start + 0.04);
+    f.frequency.exponentialRampToValueAtTime(1400, start + dur);
+    const g = ac.createGain();
+    env(ac, g, start, 0.015, gain, dur);
+    f.connect(g).connect(busIn);
+    freqs.forEach((fr) => {
+      [-14, 0, 14].forEach((cents) => {
+        const o = ac.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.value = fr;
+        o.detune.value = cents;
+        o.connect(f);
+        o.start(start);
+        o.stop(start + dur + 0.02);
+      });
+    });
+    // 1オクターブ下の土台
+    tone(ac, freqs[0] / 2, start, dur, "square", gain * 0.5);
+  }
+
+  // 「キュイーン」：一気に上がるスイープを細かく揺らす
+  function kyuin(ac, start, dur, gain, from = 320, to = 2600) {
+    const o = ac.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(from, start);
+    o.frequency.exponentialRampToValueAtTime(to, start + dur * 0.8);
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = 28;
+    const depth = ac.createGain();
+    depth.gain.value = to * 0.04;
+    lfo.connect(depth).connect(o.frequency);
+    const f = ac.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = 5000;
+    const g = ac.createGain();
+    env(ac, g, start, 0.02, gain, dur);
+    o.connect(f).connect(g).connect(busIn);
+    o.start(start);
+    lfo.start(start);
+    o.stop(start + dur + 0.02);
+    lfo.stop(start + dur + 0.02);
+  }
+
+  // 音名ごとの周波数
+  const N = {
+    E4: 329.63, F4: 349.23, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, Fs5: 739.99, F5: 698.46, G5: 783.99, A5: 880.0, C6: 1046.5,
   };
+  const C_MAJ = [N.C5, N.E5, N.G5];
+  const D_MAJ = [N.D5, N.Fs5, N.A5];
+  const G_MAJ = [N.G4, N.B4, N.D5];
 
   function playFanfare(tier) {
     const ac = ctx();
     if (!ac) return;
-    const t0 = ac.currentTime + 0.02;
-    (FANFARE[tier] || FANFARE.hit).forEach(([f, at, dur]) => {
-      tone(ac, f, t0 + at, dur || 0.12, "square", 0.06);
-      tone(ac, f / 2, t0 + at, dur || 0.12, "triangle", 0.05);
-    });
+    const t = ac.currentTime + 0.02;
+    if (tier === "rush") {
+      // キュインキュイン → ドン＋シャーン → パッパッパッパーン（G→C）
+      kyuin(ac, t, 0.32, 0.18);
+      kyuin(ac, t + 0.34, 0.32, 0.18);
+      const s = t + 0.7;
+      kick(ac, s, 160, 40, 0.35, 0.9);
+      crash(ac, s, 1.2, 0.35);
+      brass(ac, G_MAJ, s, 0.12, 0.16);
+      brass(ac, G_MAJ, s + 0.14, 0.12, 0.16);
+      brass(ac, G_MAJ, s + 0.28, 0.12, 0.16);
+      brass(ac, C_MAJ.concat([N.C6]), s + 0.44, 1.1, 0.18);
+      kick(ac, s + 0.44, 140, 40, 0.3, 0.7);
+      return;
+    }
+    // パッパッパーン（超大当たりは最後に転調して長く伸ばす）
+    kick(ac, t, 150, 40, 0.3, 0.85);
+    crash(ac, t, tier === "big" ? 1.2 : 0.8, 0.3);
+    brass(ac, C_MAJ, t, 0.11, 0.16);
+    brass(ac, C_MAJ, t + 0.13, 0.11, 0.16);
+    if (tier === "big") {
+      brass(ac, C_MAJ, t + 0.26, 0.3, 0.16);
+      brass(ac, D_MAJ.concat([N.D5 * 2]), t + 0.6, 1.1, 0.18);
+      kick(ac, t + 0.6, 140, 40, 0.3, 0.7);
+      crash(ac, t + 0.6, 1.0, 0.25);
+    } else {
+      brass(ac, C_MAJ.concat([N.C6]), t + 0.26, 0.75, 0.17);
+    }
   }
 
-  // リーチ中の鼓動（低い音を2回ずつ）。SPリーチ・激アツで鳴らす
+  // リーチ中の鼓動「ドクン、ドクン」
   function playHeartbeat(hot) {
     const ac = ctx();
     if (!ac) return;
-    const t0 = ac.currentTime + 0.01;
-    const f = hot ? 98 : 82;
-    tone(ac, f, t0, 0.12, "sine", 0.35);
-    tone(ac, f * 0.9, t0 + 0.16, 0.14, "sine", 0.28);
+    const t = ac.currentTime + 0.01;
+    kick(ac, t, hot ? 95 : 80, 38, 0.18, 0.9);
+    kick(ac, t + 0.17, hot ? 85 : 72, 36, 0.2, 0.7);
   }
 
-  // リーチがかかった瞬間の短い音（段階が上がるほど高く・鋭く）
+  // リーチがかかった瞬間。段階が上がるほど派手に
   function playReachCue(tier) {
     const ac = ctx();
     if (!ac) return;
-    const t0 = ac.currentTime + 0.01;
-    const notes = { normal: [E5, G5], sp: [G5, C6, E6], hot: [C6, E6, G6, C6 * 2] }[tier] || [E5, G5];
-    notes.forEach((n, i) => tone(ac, n, t0 + i * 0.06, 0.1, tier === "hot" ? "sawtooth" : "square", 0.05));
+    const t = ac.currentTime + 0.01;
+    if (tier === "hot") {
+      // 警報のように上下する2連キュイン＋ドン＋緊張感のある和音
+      kyuin(ac, t, 0.28, 0.2, 500, 2800);
+      kyuin(ac, t + 0.3, 0.28, 0.2, 500, 2800);
+      kick(ac, t + 0.6, 160, 40, 0.35, 0.9);
+      crash(ac, t + 0.6, 0.9, 0.3);
+      brass(ac, [N.Ab4, N.C5, N.E5], t + 0.6, 0.6, 0.17); // 増三和音で「来るか!?」
+      return;
+    }
+    if (tier === "sp") {
+      kyuin(ac, t, 0.4, 0.16);
+      kick(ac, t + 0.38, 140, 40, 0.3, 0.8);
+      brass(ac, [N.A4, N.C5, N.E5], t + 0.38, 0.45, 0.15);
+      return;
+    }
+    // 通常リーチ：短いキュイン＋ドン
+    kyuin(ac, t, 0.25, 0.13, 400, 1800);
+    kick(ac, t + 0.22, 130, 45, 0.22, 0.6);
   }
 
   // ---- 遊技中の細かい効果音 ----
-  // 回すたびに鳴るものは耳障りにならないよう、音量を小さく・音を短くしている。
+  // 回すたびに鳴るものは短く、音量も控えめにしている。
   // 「速い」で連打されても重ならないよう、同じ音は最短間隔を空けて鳴らす。
   const SFX = {
-    // START：レバーを叩いた手応え（低い「コッ」＋短い上昇音）
+    // START：レバーを叩く「ガコッ」
     start(ac, t) {
-      tone(ac, 180, t, 0.05, "square", 0.05);
-      tone(ac, 660, t + 0.03, 0.06, "triangle", 0.04);
+      noise(ac, t, 0.06, 0.5, "bandpass", 1600);
+      kick(ac, t, 220, 70, 0.09, 2.4);
     },
-    // リール停止：短いクリック。中リールだけ少し低くして「止まりきった」感を出す
+    // リール停止「ドッ」。中リールは重めの「ドン」で止まりきった感を出す
     stop(ac, t) {
-      tone(ac, 1200, t, 0.03, "square", 0.025);
+      kick(ac, t, 240, 60, 0.08, 2.4);
+      noise(ac, t, 0.025, 0.25, "highpass", 3000);
     },
     stopLast(ac, t) {
-      tone(ac, 900, t, 0.04, "square", 0.03);
+      kick(ac, t, 200, 45, 0.14, 3.2);
+      noise(ac, t, 0.05, 0.3, "lowpass", 1800);
     },
-    // 保留が1つ貯まった：小さな「ポン」
+    // 保留が1つ貯まった「ピコッ」
     hold(ac, t) {
-      tone(ac, 1480, t, 0.05, "sine", 0.04);
+      tone(ac, 1318.5, t, 0.035, "square", 0.56);
+      tone(ac, 1975.5, t + 0.035, 0.05, "square", 0.48);
     },
-    // リーチが外れた：下がっていく2音
+    // リーチが外れた「ブゥン↓」
     reachMiss(ac, t) {
-      tone(ac, G5, t, 0.12, "triangle", 0.05);
-      tone(ac, 392, t + 0.12, 0.22, "triangle", 0.05);
+      tone(ac, 220, t, 0.5, "sawtooth", 0.4, 70);
+      tone(ac, 223, t, 0.5, "sawtooth", 0.35, 72);
+      kick(ac, t, 90, 35, 0.2, 1.6);
     },
-    // RUSH・連チャン終了：ゆっくり下がる3音
+    // RUSH・連チャン終了：短調で下がっていくブラス
     rushEnd(ac, t) {
-      tone(ac, C6, t, 0.18, "triangle", 0.06);
-      tone(ac, G5, t + 0.2, 0.18, "triangle", 0.06);
-      tone(ac, C5, t + 0.4, 0.45, "triangle", 0.06);
+      brass(ac, [N.A4, N.C5, N.E5], t, 0.3, 0.13);
+      brass(ac, [N.F4, N.A4, N.C5], t + 0.32, 0.3, 0.13);
+      brass(ac, [N.E4, N.Ab4, N.B4], t + 0.64, 0.9, 0.13);
+      kick(ac, t + 0.64, 100, 38, 0.3, 0.5);
     },
   };
-  const SFX_MIN_GAP_MS = { stop: 40, stopLast: 40, hold: 60 };
+  const SFX_MIN_GAP_MS = { stop: 40, stopLast: 40, hold: 60, start: 80 };
   const lastSfxAt = {};
   function playSfx(name) {
     const fn = SFX[name];
