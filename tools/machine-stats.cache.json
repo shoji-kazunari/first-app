@@ -1053,6 +1053,40 @@
    ]
   }
  },
+ "e-iseleve-gykten": {
+  "key": "05ba7cec880e90de5eaa47de5f6cff4767d1617a",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 393.8481,
+   "avgInvestYen": 24615.50625,
+   "avgBalls": 3886.7,
+   "rushRate": 0.1994,
+   "avgHitsInRush": 5.005015045135406,
+   "over10000": 0.116,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.6016
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.199
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.0834
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.116
+    }
+   ]
+  }
+ },
  "e-kabaneri2-rinne119": {
   "key": "e73157e0d7596e197561a83e3d943cbdfaaef9ad",
   "stats": {
