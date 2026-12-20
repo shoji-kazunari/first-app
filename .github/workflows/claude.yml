@@ -1,0 +1,48 @@
+# Issue・コメントに「@claude」と書くと Claude Code が動く（Muse の GitHub コネクター経由の指示を想定）。
+#
+# - 公開リポジトリなので、反応するのはリポジトリのオーナー（author_association == OWNER）が
+#   書いたものだけ。他人の @claude では起動しない（利用枠の消費と、仕込まれた指示の実行を防ぐ）
+# - Claude は claude/ で始まる作業ブランチに push するだけで、main には反映しない。
+#   Issue に付くリンクからプルリクエストを作り、中身を確認してからマージする
+# - 認証は Claude Max のトークン。手元で `claude setup-token` を実行して出た値を
+#   Settings → Secrets and variables → Actions に CLAUDE_CODE_OAUTH_TOKEN として登録する
+name: Claude（Issueから指示）
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: claude-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issues'
+        && github.event.issue.author_association == 'OWNER'
+        && (contains(github.event.issue.title, '@claude') || contains(github.event.issue.body, '@claude')))
+      || (github.event_name == 'issue_comment'
+        && github.event.comment.author_association == 'OWNER'
+        && contains(github.event.comment.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      actions: read
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Claude Code を実行
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
