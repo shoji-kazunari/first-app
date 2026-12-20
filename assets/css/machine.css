@@ -1463,3 +1463,342 @@
     animation: none;
   }
 }
+
+/* ============================================================
+   遊技画面の装飾（筐体の電飾・液晶らしさ・押したくなるボタン）
+   見た目だけで、抽選結果・レイアウトの高さには関与しない。
+   高さを変えるとSTARTボタンの位置がずれるので、ここでは
+   色・影・背景・疑似要素だけを足し、寸法には触れない。
+   ============================================================ */
+
+/* 電飾の色は状態ごとに変える（通常＝青系、チャンス＝橙系、RUSH＝桃と金） */
+.simulation-area {
+  --led-a: #4fd8ff;
+  --led-b: #8a6bff;
+  --led-glow: rgba(79, 216, 255, 0.32);
+  --led-speed: 6s;
+}
+
+.simulation-area[data-theme="chance"] {
+  --led-a: #ffb347;
+  --led-b: #ff6a3d;
+  --led-glow: rgba(255, 160, 60, 0.32);
+}
+
+.simulation-area[data-theme="rush"] {
+  --led-a: #ff4fa3;
+  --led-b: #ffd24a;
+  --led-glow: rgba(255, 79, 163, 0.38);
+  --led-speed: 2.4s;
+}
+
+/* 通常時の画面も灰色ではなく、深い紺の液晶にする */
+.simulation-area {
+  background: linear-gradient(180deg, #1f2848 0%, #11152a 100%);
+}
+
+/* 回っている間は電飾の周回を速くして「動いている」感じを出す */
+.simulation-area:has(.effect-area[data-kind="spinning"]) {
+  --led-speed: 1.4s;
+}
+
+@property --led-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* 筐体の内側をぐるっと回る電飾。枠の内側3pxだけを光らせる */
+.simulation-area::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--led-angle),
+    var(--led-a) 0deg,
+    transparent 50deg,
+    var(--led-b) 110deg,
+    transparent 170deg,
+    var(--led-a) 230deg,
+    transparent 290deg,
+    var(--led-a) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: led-spin var(--led-speed) linear infinite;
+}
+
+@keyframes led-spin {
+  to {
+    --led-angle: 360deg;
+  }
+}
+
+/* 液晶らしさ: 上から差す光と、ごく薄い走査線 */
+.simulation-area__body {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, var(--led-glow) 0%, transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+}
+
+/* 回っている間だけ、斜めの光の筋が画面を流れる */
+.simulation-area__body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.07) 45%,
+    rgba(255, 255, 255, 0.13) 50%,
+    rgba(255, 255, 255, 0.07) 55%,
+    transparent 65%
+  );
+  background-size: 250% 100%;
+  transition: opacity 0.3s ease;
+}
+
+.simulation-area:has(.effect-area[data-kind="spinning"]) .simulation-area__body::before {
+  opacity: 1;
+  animation: lcd-sweep 1.6s linear infinite;
+}
+
+@keyframes lcd-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+/* 状態名はネオン管のように光らせる */
+.sim-state__label {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.sim-state__value {
+  color: #fff;
+  text-shadow: 0 0 6px var(--led-a), 0 0 16px var(--led-glow);
+}
+
+/* 回転数は金色のグラデーション文字にする */
+.spin-counter {
+  background: linear-gradient(180deg, #ffffff 0%, #ffe9b0 42%, #f0b347 72%, #c8801f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 10px rgba(255, 190, 80, 0.35));
+}
+
+.simulation-area[data-theme="rush"] .spin-counter {
+  background-image: linear-gradient(180deg, #ffffff 0%, #ffd0e6 40%, #ff6fb3 75%, #d9307f 100%);
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px rgba(255, 79, 163, 0.45));
+}
+
+.simulation-area[data-theme="chance"] .spin-counter {
+  background-image: linear-gradient(180deg, #ffffff 0%, #ffe2b8 40%, #ffa24a 75%, #d7661c 100%);
+}
+
+/* 仕切り線も電飾の色で光らせる */
+.sim-divider {
+  border-top: none;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--led-a) 30%, var(--led-b) 70%, transparent);
+  opacity: 0.55;
+}
+
+/* リールの窓: 金属の縁とガラスの映り込み。枠線の太さ（=中の高さ）は変えない */
+.reel-viewport {
+  background: radial-gradient(circle at 50% 30%, #1c2233 0%, #07080c 75%);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 2px #0b0c10, 0 0 0 3px rgba(255, 255, 255, 0.1), 0 0 14px var(--led-glow),
+    inset 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+.reel-viewport::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 42%, transparent 50%);
+}
+
+.reel-idle {
+  color: var(--led-a);
+  opacity: 0.55;
+  text-shadow: 0 0 10px var(--led-a);
+}
+
+.reel-item {
+  color: #e9ecf5;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+}
+
+/* 保留の台座も淡く光らせる */
+.hold-base {
+  background: radial-gradient(ellipse at center, var(--led-glow) 0%, rgba(255, 255, 255, 0.06) 70%);
+}
+
+/* 下の帯: 上辺に電飾の粒を並べ、回っている間は粒が流れる */
+.effect-area {
+  position: relative;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+.effect-area::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3px;
+  height: 4px;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--led-a) 0 1.4px, transparent 2px) 0 0 / 12px 4px repeat-x;
+  opacity: 0.6;
+}
+
+/* まだ回していないときは、空の帯の代わりに押し方を案内する */
+.effect-area[data-kind="idle"]::after {
+  content: "▶ STARTを押して抽選開始";
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--led-a);
+  text-shadow: 0 0 8px var(--led-glow);
+  animation: lcd-blink 1.6s ease-in-out infinite;
+}
+
+.effect-area[data-kind="spinning"]::before {
+  opacity: 1;
+  animation: led-chase 0.5s linear infinite;
+}
+
+@keyframes led-chase {
+  to {
+    background-position: 12px 0;
+  }
+}
+
+.effect-area[data-kind="spinning"] .effect-area__idle {
+  color: var(--led-a);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-shadow: 0 0 8px var(--led-glow);
+  animation: lcd-blink 1s ease-in-out infinite;
+}
+
+@keyframes lcd-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* STARTボタン: 金色の押しボタン。押せる間は光が走り、ふわっと脈打つ */
+.action-button {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #fff1c2;
+  background: linear-gradient(180deg, #ffe58f 0%, #f6b73c 46%, #e08b1c 54%, #b8620e 100%);
+  color: #3d1d00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 6px 0 #7d420b, 0 12px 26px rgba(190, 100, 20, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.action-button::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-20deg);
+  animation: btn-shine 2.6s ease-in-out infinite;
+}
+
+@keyframes btn-shine {
+  0%,
+  55% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+.action-button[data-mode="action"]:not(:disabled) {
+  animation: btn-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes btn-pulse {
+  0%,
+  100% {
+    box-shadow: 0 6px 0 #7d420b, 0 12px 26px rgba(190, 100, 20, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  }
+  50% {
+    box-shadow: 0 6px 0 #7d420b, 0 12px 34px rgba(255, 170, 40, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  }
+}
+
+.action-button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #7d420b, 0 6px 14px rgba(190, 100, 20, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+.action-button[data-mode="stop"] {
+  border-color: #ffd0d0;
+  background: linear-gradient(180deg, #ff8a8a 0%, #e8393c 48%, #c41f26 54%, #8f1218 100%);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 0 #5e0b10, 0 12px 26px rgba(200, 30, 40, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.action-button[data-mode="stop"]::after,
+.action-button:disabled::after {
+  animation: none;
+  display: none;
+}
+
+.action-button[data-mode="result"] {
+  border-color: #d4ffe0;
+  background: linear-gradient(180deg, #8ef0ab 0%, #3ecf6a 48%, #23a94f 54%, #14743a 100%);
+  color: #06331a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 0 #0d4a25, 0 12px 26px rgba(40, 180, 90, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* 動きを減らす設定の人には、電飾の周回・光の筋・ボタンの光沢と脈動を出さない */
+@media (prefers-reduced-motion: reduce) {
+  .simulation-area::before,
+  .simulation-area__body::before,
+  .effect-area::before,
+  .effect-area[data-kind="spinning"] .effect-area__idle,
+  .effect-area[data-kind="idle"]::after,
+  .action-button::after,
+  .action-button[data-mode="action"]:not(:disabled) {
+    animation: none;
+  }
+  .simulation-area:has(.effect-area[data-kind="spinning"]) .simulation-area__body::before {
+    animation: none;
+    opacity: 0;
+  }
+}
