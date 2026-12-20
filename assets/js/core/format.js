@@ -39,11 +39,16 @@ PachiSim.format = (function () {
   }
 
   // 「YYYY-MM-DD」形式の導入日を「2026年3月2日 導入」の表記にする。
-  // 不正な形式が渡された場合は空文字を返す。
-  function releaseDateLabel(isoDate) {
+  // 導入日が today より後なら「導入予定」にする（新台は導入前から検索されるので先に載せる）。
+  // today は比較の基準日（省略時は今日）。不正な形式が渡された場合は空文字を返す。
+  function releaseDateLabel(isoDate, today) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate || "");
     if (!m) return "";
-    return `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日 導入`;
+    const d = today || new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const todayIso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const suffix = isoDate > todayIso ? "導入予定" : "導入";
+    return `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日 ${suffix}`;
   }
 
   return { yen, ball, number, percent, probabilityFraction, dateTimeLabel, releaseDateLabel };
