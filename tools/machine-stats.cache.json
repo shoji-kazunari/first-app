@@ -203,6 +203,40 @@
    ]
   }
  },
+ "e-akudamadrive79": {
+  "key": "551bedc1cd75951fea3125c3b003283f30a576f4",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 80.295,
+   "avgInvestYen": 5018.4375,
+   "avgBalls": 1190.432,
+   "rushRate": 0.3943,
+   "avgHitsInRush": 4.974892214050215,
+   "over10000": 0.0056,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.7058
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.1708
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.0738
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.044
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.0056
+    }
+   ]
+  }
+ },
  "e-assaultlily": {
   "key": "962fafb9bfd9a8fec7d40f85a5f2cf15019d4f22",
   "stats": {
