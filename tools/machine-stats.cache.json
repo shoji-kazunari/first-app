@@ -3535,6 +3535,40 @@
    ]
   }
  },
+ "p-oreimo-happylight": {
+  "key": "969a2401f1baf76607133983f5aac1930d531ce1",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 88.5078,
+   "avgInvestYen": 5531.7375,
+   "avgBalls": 1363.5,
+   "rushRate": 0.3916,
+   "avgHitsInRush": 9.618743615934628,
+   "over10000": 0.0155,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.6975
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.1511
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.0742
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.0617
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.0155
+    }
+   ]
+  }
+ },
  "p-osubancyo-99": {
   "key": "8a79516ca963c6e657c59cd771b7af2fecf7e92e",
   "stats": {
