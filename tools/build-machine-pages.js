@@ -159,12 +159,22 @@ function byReleaseDesc(a, b) {
 }
 
 // 機種へのリンク行（TOPの一覧と同じ見た目 .machine-link）。hrefPrefix はそのページから見たサイト直下
-function machineLinkItem(machine, format, hrefPrefix) {
+function machineLinkItem(machine, format, hrefPrefix, { showReleaseDate = false } = {}) {
   return (
     `<a class="machine-link" href="${hrefPrefix}machines/${machine.slug}/">` +
-    `<span class="machine-link__name">${escapeHtml(machine.name)}` +
+    `<span class="machine-link__name">` +
+    (showReleaseDate && machine.releaseDate
+      ? `<span class="machine-link__date">${releaseDateLabel(machine.releaseDate)}導入</span>`
+      : "") +
+    `${escapeHtml(machine.name)}` +
     `<span class="machine-link__prob">${baseProbabilityLabel(machine, format)}</span></span></a>`
   );
+}
+
+// "2027-01-12" → "2027.1.12"（TOPの新台リリース欄で、いつ導入の台かをひと目で分かるようにする）
+function releaseDateLabel(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${y}.${m}.${d}`;
 }
 
 // 機種ページ下部の「ほかの機種」。JSを実行しない検索エンジンにも機種同士のつながりが
@@ -324,7 +334,7 @@ function renderNewMachines(currentHtml, machines, format) {
   const endIdx = currentHtml.indexOf(NEW_MARKER_END);
   if (startIdx < 0 || endIdx < 0) return currentHtml;
   const latest = machines.slice().sort(byReleaseDesc).slice(0, 12);
-  const lines = latest.map((m) => `        ${machineLinkItem(m, format, "")}`);
+  const lines = latest.map((m) => `        ${machineLinkItem(m, format, "", { showReleaseDate: true })}`);
   return (
     currentHtml.slice(0, startIdx + NEW_MARKER_START.length) +
     "\n" + lines.join("\n") + "\n        " +
