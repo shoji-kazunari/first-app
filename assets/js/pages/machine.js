@@ -976,12 +976,7 @@
         // 虚構推理の裏モードがこれにあたる。2R・300玉を得たあと左打ちで20回転
         // 回して外れると、玉を減らし続けた末に「1連 300玉獲得」が出る。
         // 20回転前の当たりを、負けた直後に祝う形になってしまう。
-        //
-        // ただし、RUSHに入った一撃は出す。ゴジエヴァ WIND BURSTの暴風ZONEは、RUSH終了後に
-        // 必ず通る左打ちの40回転で、ここを外して終わるのが普通の終わり方。ここで止めると
-        // RUSHの結果が一度も出なくなる。
-        const endedByLeftHandMiss =
-          outcome.type !== "hit" && fromState.accruesInvestment && !streakResult.finishedStreak.rushEntered;
+        const endedByLeftHandMiss = outcome.type !== "hit" && fromState.accruesInvestment;
         // 運営ログイン中の自分のプレイは、動作確認用であって実際の記録ではないため
         // ランキングに送らない（自分のプレイでランキングが荒れるのを防ぐ）。
         const isAdminPlaying = !!(window.PachiSim.fb && PachiSim.fb.isAdmin());

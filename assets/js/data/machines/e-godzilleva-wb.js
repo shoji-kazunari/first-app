@@ -119,10 +119,13 @@ window.PachiSim = window.PachiSim || {};
       actionLabel: "START",
       theme: "chance",
       // 暴風ZONEは「左打ちで消化」なので、回した分だけ玉が減る。
-      // （RUSH後に必ず通る左打ちの状態なので、machine.jsはRUSHに入った一撃ならここで外れて
-      //   終わってもRESULTを出す）
       accruesInvestment: true,
       isBaseState: false,
+      // 暴風ZONEでの当たりは「引き戻し」と呼ばれるが、手前のRUSHとは別の一撃として扱う
+      // （依頼者確認 2026-12-30）。RUSHを抜けて暴風ZONEに入った時点で一撃（連チャン数・出玉）を
+      // 締めてRESULTを出し、暴風ZONEでの当たりは新しい一撃として数え始める
+      // （pa-ainofujichaku-sweet.jsと同じresetsStreak）。
+      resetsStreak: true,
       isRushEntry: false,
       onHit: {
         outcomes: [
@@ -187,6 +190,7 @@ window.PachiSim = window.PachiSim || {};
       "RUSH中の暴風アタックの割合：メカキングギドラ40%、スペースゴジラ35%、ヘドラ30%、マンダ25%、デストロイア50%、ガイガンレクス61%（残りは約1500個）",
       "暴風アタックの出玉：約7500個2%、約6000個15%、約4500個34%、約3000個35%、約1500個14%",
       "暴風ZONE：RUSH終了後の左打ち40回転（約1/249、回した分だけ玉が減る）。当たりの約69%でRUSHへ、約31%で暴風ZONEをやり直し",
+      "暴風ZONEでの当たり（引き戻し）は、手前のRUSHとは別の一撃として数える（RUSHを抜けた時点でRESULTを出す）",
       "対戦相手が選ばれる割合は公表されていないため、全体の継続率が約80.5%になるよう、ガイガンレクス6%・ほかの5体18.8%ずつとしている（最初の相手は必ずデストロイア）",
       "シークレットの「ゴジラVSカイザーギドラMODE」は数字が非公表のため未実装",
     ],
