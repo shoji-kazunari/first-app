@@ -816,11 +816,11 @@
   }
  },
  "e-godzilleva-wb": {
-  "key": "66b8be5da478bff9ec95a293540391e6d17d88dd",
+  "key": "12fec8bdb1e8d7e2a56591d3ab765b9a274c980b",
   "stats": {
    "cycles": 10000,
-   "avgInvestSpins": 397.6513,
-   "avgInvestYen": 24853.20625,
+   "avgInvestSpins": 419.7653,
+   "avgInvestYen": 26235.331250000003,
    "avgBalls": 6303.304,
    "rushRate": 0.51,
    "avgHitsInRush": 5.240196078431373,
