@@ -815,6 +815,40 @@
    ]
   }
  },
+ "e-godzilleva-wb": {
+  "key": "66b8be5da478bff9ec95a293540391e6d17d88dd",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 397.6513,
+   "avgInvestYen": 24853.20625,
+   "avgBalls": 6303.304,
+   "rushRate": 0.51,
+   "avgHitsInRush": 5.240196078431373,
+   "over10000": 0.1984,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.0014
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.6236
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.0406
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.136
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.1984
+    }
+   ]
+  }
+ },
  "e-gridman159": {
   "key": "b83fec2b4792e4e458e65bb19c1bb8e18ed99531",
   "stats": {
