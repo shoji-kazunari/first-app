@@ -709,6 +709,11 @@
 .reel-item.reel-digit--gold {
   color: #ffd24a;
   text-shadow: 0 0 14px rgba(255, 210, 74, 0.8);
+}
+
+/* 金の7が脈打つのは、揃って当たったときだけ。以前は帯の中の見えない分も含めて
+   36個がずっと動き続けていて、端末が熱くなる原因の1つだった */
+.reel-viewport--hit-glow .reel-item.reel-digit--gold {
   animation: reel-gold-pulse 0.5s ease-in-out infinite;
 }
 
@@ -722,15 +727,6 @@
   }
 }
 
-@keyframes reel-gold-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.12);
-  }
-}
 
 /* 演出欄: シミュレーションエリア下端いっぱいに広がる帯として置く（角丸は付けない。
    simulation-area自体の角丸だけがカード全体の輪郭になる）。
@@ -757,13 +753,13 @@
 }
 
 .effect-area__idle {
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--fit, 1));
   line-height: 1.3;
   color: var(--color-text-muted);
 }
 
 .effect-area__title {
-  font-size: 0.92rem;
+  font-size: calc(0.92rem * var(--fit, 1));
   line-height: 1.3;
   font-weight: 800;
   color: var(--color-accent-strong);
@@ -777,7 +773,7 @@
 /* その当たりで獲得した出玉数。「＋」を付けて増えたことがひと目でわかるようにし、
    投資収支の色（--color-plus）と揃えて緑にする */
 .effect-area__balls {
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--fit, 1));
   line-height: 1.3;
   font-weight: 800;
   color: var(--color-plus);
@@ -785,7 +781,7 @@
 }
 
 .effect-area__sub {
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--fit, 1));
   line-height: 1.3;
   color: var(--color-text-muted);
 }
@@ -793,7 +789,7 @@
 /* 行き先がRUSH・STのときの「次回：〜」。通常・時短へ戻るときはただの案内だが、
    ここはこれから期待できる場所なので、黄色く・大きくして目に留まるようにする */
 .effect-area[data-next-emphasis="on"] .effect-area__sub {
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--fit, 1));
   font-weight: 700;
   color: var(--color-highlight);
 }
@@ -932,19 +928,9 @@
    通常時との違いを遠目にも分かるようにする */
 .simulation-area[data-theme="rush"] {
   border-color: #3a0f1d;
-  animation: fx-rush-neon 2.4s ease-in-out infinite;
-}
-
-@keyframes fx-rush-neon {
-  0%,
-  100% {
-    box-shadow: 0 14px 30px rgba(40, 30, 10, 0.22), 0 0 0 1px rgba(255, 80, 140, 0.35),
-      0 0 18px 2px rgba(255, 60, 130, 0.35);
-  }
-  50% {
-    box-shadow: 0 14px 30px rgba(40, 30, 10, 0.22), 0 0 0 1px rgba(255, 140, 190, 0.7),
-      0 0 30px 6px rgba(255, 60, 130, 0.6);
-  }
+  /* 端末が熱くなるとの指摘で、box-shadowの脈動（毎フレーム描き直し）はやめ、光らせたままにする */
+  box-shadow: 0 14px 30px rgba(40, 30, 10, 0.22), 0 0 0 1px rgba(255, 110, 170, 0.55),
+    0 0 24px 4px rgba(255, 60, 130, 0.45);
 }
 
 /* 演出レイヤー。シミュレーションエリアの上に重ね、操作は下へ通す */
@@ -1036,8 +1022,7 @@
   gap: 2px;
   padding: 10px 22px;
   border-radius: 14px;
-  background: rgba(10, 6, 4, 0.55);
-  backdrop-filter: blur(2px);
+  background: rgba(10, 6, 4, 0.62);
   animation: fx-banner 1.3s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
 
@@ -1476,7 +1461,6 @@
   --led-a: #4fd8ff;
   --led-b: #8a6bff;
   --led-glow: rgba(79, 216, 255, 0.32);
-  --led-speed: 6s;
 }
 
 .simulation-area[data-theme="chance"] {
@@ -1489,7 +1473,6 @@
   --led-a: #ff4fa3;
   --led-b: #ffd24a;
   --led-glow: rgba(255, 79, 163, 0.38);
-  --led-speed: 2.4s;
 }
 
 /* 通常時の画面も灰色ではなく、深い紺の液晶にする */
@@ -1497,18 +1480,11 @@
   background: linear-gradient(180deg, #1f2848 0%, #11152a 100%);
 }
 
-/* 回っている間は電飾の周回を速くして「動いている」感じを出す */
-.simulation-area:has(.effect-area[data-kind="spinning"]) {
-  --led-speed: 1.4s;
-}
-
-@property --led-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-/* 筐体の内側をぐるっと回る電飾。枠の内側3pxだけを光らせる */
+/* 筐体の内側の電飾。枠の内側3pxだけを光らせる。
+   【端末が熱くなる対策（2026-12-30）】以前は光をぐるぐる回していたが、回転のたびに
+   画面全体の縁を描き直すため端末が熱くなった。光は止めたまま描き、動きは
+   「明るさ（opacity）だけ」にする。明るさの変化は描き直しが要らず、軽い。
+   待機中は動かさず、回している間とRUSH中だけ明滅させる。 */
 .simulation-area::before {
   content: "";
   position: absolute;
@@ -1518,24 +1494,36 @@
   border-radius: inherit;
   padding: 3px;
   background: conic-gradient(
-    from var(--led-angle),
     var(--led-a) 0deg,
-    transparent 50deg,
-    var(--led-b) 110deg,
-    transparent 170deg,
-    var(--led-a) 230deg,
-    transparent 290deg,
+    var(--led-b) 60deg,
+    transparent 100deg,
+    var(--led-a) 150deg,
+    var(--led-b) 210deg,
+    transparent 250deg,
+    var(--led-a) 300deg,
+    var(--led-b) 340deg,
     var(--led-a) 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: led-spin var(--led-speed) linear infinite;
+  opacity: 0.75;
 }
 
-@keyframes led-spin {
+.simulation-area:has(.effect-area[data-kind="spinning"])::before {
+  animation: led-breathe 0.5s ease-in-out infinite alternate;
+}
+
+.simulation-area[data-theme="rush"]::before {
+  animation: led-breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes led-breathe {
+  from {
+    opacity: 0.45;
+  }
   to {
-    --led-angle: 360deg;
+    opacity: 1;
   }
 }
 
@@ -1546,40 +1534,6 @@
   background:
     radial-gradient(ellipse 90% 60% at 50% 0%, var(--led-glow) 0%, transparent 70%),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
-}
-
-/* 回っている間だけ、斜めの光の筋が画面を流れる */
-.simulation-area__body::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    rgba(255, 255, 255, 0.07) 45%,
-    rgba(255, 255, 255, 0.13) 50%,
-    rgba(255, 255, 255, 0.07) 55%,
-    transparent 65%
-  );
-  background-size: 250% 100%;
-  transition: opacity 0.3s ease;
-}
-
-.simulation-area:has(.effect-area[data-kind="spinning"]) .simulation-area__body::before {
-  opacity: 1;
-  animation: lcd-sweep 1.6s linear infinite;
-}
-
-@keyframes lcd-sweep {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -30% 0;
-  }
 }
 
 /* 状態名はネオン管のように光らせる */
@@ -1602,12 +1556,11 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 10px rgba(255, 190, 80, 0.35));
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55));
 }
 
 .simulation-area[data-theme="rush"] .spin-counter {
   background-image: linear-gradient(180deg, #ffffff 0%, #ffd0e6 40%, #ff6fb3 75%, #d9307f 100%);
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px rgba(255, 79, 163, 0.45));
 }
 
 .simulation-area[data-theme="chance"] .spin-counter {
@@ -1659,6 +1612,9 @@
 /* 下の帯: 上辺に電飾の粒を並べ、回っている間は粒が流れる */
 .effect-area {
   position: relative;
+  /* 上の電飾の粒と文字が重ならないよう、文字は粒の下から始める */
+  padding-top: 10px;
+  padding-bottom: 4px;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.2) 100%);
 }
 
@@ -1667,7 +1623,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 3px;
+  top: 2px;
   height: 4px;
   pointer-events: none;
   background: radial-gradient(circle, var(--led-a) 0 1.4px, transparent 2px) 0 0 / 12px 4px repeat-x;
@@ -1682,18 +1638,10 @@
   letter-spacing: 0.08em;
   color: var(--led-a);
   text-shadow: 0 0 8px var(--led-glow);
-  animation: lcd-blink 1.6s ease-in-out infinite;
 }
 
 .effect-area[data-kind="spinning"]::before {
-  opacity: 1;
-  animation: led-chase 0.5s linear infinite;
-}
-
-@keyframes led-chase {
-  to {
-    background-position: 12px 0;
-  }
+  animation: led-breathe 0.35s ease-in-out infinite alternate;
 }
 
 .effect-area[data-kind="spinning"] .effect-area__idle {
@@ -1731,31 +1679,18 @@
   width: 40%;
   pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: skewX(-20deg);
-  animation: btn-shine 2.6s ease-in-out infinite;
+  transform: translateX(0) skewX(-20deg);
+  animation: btn-shine 3.4s ease-in-out infinite;
 }
 
+/* 位置（left）ではなく transform で動かす。transformは描き直しが要らず軽い */
 @keyframes btn-shine {
   0%,
-  55% {
-    left: -60%;
+  60% {
+    transform: translateX(0) skewX(-20deg);
   }
   100% {
-    left: 130%;
-  }
-}
-
-.action-button[data-mode="action"]:not(:disabled) {
-  animation: btn-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes btn-pulse {
-  0%,
-  100% {
-    box-shadow: 0 6px 0 #7d420b, 0 12px 26px rgba(190, 100, 20, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.65);
-  }
-  50% {
-    box-shadow: 0 6px 0 #7d420b, 0 12px 34px rgba(255, 170, 40, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    transform: translateX(470%) skewX(-20deg);
   }
 }
 
@@ -1788,17 +1723,141 @@
 
 /* 動きを減らす設定の人には、電飾の周回・光の筋・ボタンの光沢と脈動を出さない */
 @media (prefers-reduced-motion: reduce) {
-  .simulation-area::before,
-  .simulation-area__body::before,
-  .effect-area::before,
   .effect-area[data-kind="spinning"] .effect-area__idle,
-  .effect-area[data-kind="idle"]::after,
   .action-button::after,
-  .action-button[data-mode="action"]:not(:disabled) {
+  .simulation-area:has(.effect-area[data-kind="spinning"])::before,
+  .simulation-area[data-theme="rush"]::before,
+  .effect-area[data-kind="spinning"]::before {
     animation: none;
   }
-  .simulation-area:has(.effect-area[data-kind="spinning"]) .simulation-area__body::before {
-    animation: none;
+}
+
+/* ============================================================
+   RUSH中の当たり: 出玉を画面いっぱいに数え上げて見せる（hitFx.js の payout）
+   見た目だけで、抽選結果には関与しない。動かすのは transform と opacity だけにして、
+   数字の数え上げも0.75秒で止める（端末が熱くならないように）。
+   ============================================================ */
+.fx-layer--payout {
+  background: radial-gradient(ellipse at 50% 45%, rgba(20, 4, 14, 0.55) 0%, rgba(8, 2, 6, 0.82) 75%);
+  animation: fx-payout-in 0.18s ease-out;
+}
+
+.fx-layer--leaving {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+@keyframes fx-payout-in {
+  from {
     opacity: 0;
+  }
+}
+
+.fx-payout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  animation: fx-payout-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes fx-payout-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.fx-payout__head {
+  padding: 2px 14px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #fff0f6;
+  background: linear-gradient(90deg, #c2185b 0%, #7b1fa2 100%);
+  box-shadow: 0 0 14px rgba(255, 60, 130, 0.6);
+}
+
+.fx-layer--rush .fx-payout__head {
+  background: linear-gradient(90deg, #ff2d8a 0%, #ffb627 100%);
+  color: #2a0010;
+}
+
+.fx-payout__balls {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 1;
+  margin-top: 4px;
+}
+
+.fx-payout__num {
+  font-size: clamp(2.8rem, 15vw, 4.2rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #ffffff 0%, #fff1b8 35%, #ffc53d 65%, #e07a12 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(90, 30, 0, 0.9));
+}
+
+.fx-payout__balls small {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: #ffd84a;
+}
+
+/* 数え終わった瞬間に一度だけ大きく弾ませる */
+.fx-payout--done .fx-payout__balls {
+  animation: fx-payout-done 0.35s ease-out;
+}
+
+@keyframes fx-payout-done {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.fx-payout__rounds {
+  padding: 1px 12px;
+  border: 1px solid rgba(255, 216, 74, 0.7);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffd84a;
+}
+
+.fx-payout__total {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 240, 246, 0.85);
+}
+
+.fx-payout__total b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-layer--payout,
+  .fx-payout,
+  .fx-payout--done .fx-payout__balls {
+    animation: none;
   }
 }

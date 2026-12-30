@@ -515,10 +515,43 @@ PachiSim.hitFx = (function () {
       syncToggle();
     }
 
-    function celebrate({ tier = "hit", sub = "" } = {}) {
+    // RUSH中の当たりは、出玉を画面いっぱいに数え上げて見せる（payout）。
+    // payout: { balls, rounds, renchan, total, entry } … roundsは表示用の合計R（不明ならnull）
+    function buildPayout(payout) {
+      const el = document.createElement("div");
+      el.className = "fx-payout";
+      const head = payout.entry ? "RUSH突入" : `RUSH ${PachiSim.format.number(payout.renchan)}連目`;
+      el.innerHTML = `
+        <span class="fx-payout__head">${head}</span>
+        <span class="fx-payout__balls"><b class="fx-payout__num">+0</b><small>玉</small></span>
+        ${payout.rounds ? `<span class="fx-payout__rounds">${payout.rounds}R</span>` : ""}
+        <span class="fx-payout__total">TOTAL <b>${PachiSim.format.number(payout.total)}</b>玉</span>`;
+      const num = el.querySelector(".fx-payout__num");
+      // 数え上げは0.75秒だけ（毎フレーム描き直すので、長く回し続けない）
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const target = payout.balls;
+      if (reduce) {
+        num.textContent = `+${PachiSim.format.number(target)}`;
+      } else {
+        const start = performance.now();
+        const DUR = 750;
+        const step = (now) => {
+          if (!el.isConnected && now - start > 50) return;
+          const t = Math.min(1, (now - start) / DUR);
+          const v = Math.round(target * (1 - Math.pow(1 - t, 3)));
+          num.textContent = `+${PachiSim.format.number(v)}`;
+          if (t < 1) requestAnimationFrame(step);
+          else el.classList.add("fx-payout--done");
+        };
+        requestAnimationFrame(step);
+      }
+      return el;
+    }
+
+    function celebrate({ tier = "hit", sub = "", payout = null } = {}) {
       if (current) current.remove();
       const layer = document.createElement("div");
-      layer.className = `fx-layer fx-layer--${tier}`;
+      layer.className = `fx-layer fx-layer--${tier}${payout ? " fx-layer--payout" : ""}`;
       layer.setAttribute("aria-hidden", "true");
 
       const flash = document.createElement("div");
@@ -541,12 +574,16 @@ PachiSim.hitFx = (function () {
       }
       layer.appendChild(burst);
 
-      const banner = document.createElement("div");
-      banner.className = "fx-banner";
-      banner.innerHTML = `<span class="fx-banner__title">${TITLES[tier] || TITLES.hit}</span>${
-        sub ? `<span class="fx-banner__sub">${sub}</span>` : ""
-      }`;
-      layer.appendChild(banner);
+      if (payout) {
+        layer.appendChild(buildPayout(payout));
+      } else {
+        const banner = document.createElement("div");
+        banner.className = "fx-banner";
+        banner.innerHTML = `<span class="fx-banner__title">${TITLES[tier] || TITLES.hit}</span>${
+          sub ? `<span class="fx-banner__sub">${sub}</span>` : ""
+        }`;
+        layer.appendChild(banner);
+      }
 
       container.appendChild(layer);
       current = layer;
@@ -556,7 +593,7 @@ PachiSim.hitFx = (function () {
         void container.offsetWidth;
         container.classList.add("fx-shake");
       }
-      const life = tier === "hit" ? 1300 : 1900;
+      const life = payout ? 2200 : tier === "hit" ? 1300 : 1900;
       setTimeout(() => {
         if (current === layer) current = null;
         layer.remove();
@@ -649,7 +686,19 @@ PachiSim.hitFx = (function () {
       reachEnd();
     }
 
-    return { celebrate, setStreak, clear, reachStart, reachEnd, sfx };
+    // 次の回転が始まったら、出玉の数え上げ（画面いっぱいの表示）はすぐ薄くして下げる。
+    // 残したままだとリールが見えないまま回ってしまうため。
+    function dismiss() {
+      const layer = current;
+      if (!layer || !layer.classList.contains("fx-layer--payout")) return;
+      layer.classList.add("fx-layer--leaving");
+      setTimeout(() => {
+        if (current === layer) current = null;
+        layer.remove();
+      }, 200);
+    }
+
+    return { celebrate, setStreak, clear, dismiss, reachStart, reachEnd, sfx };
   }
 
   return { create };

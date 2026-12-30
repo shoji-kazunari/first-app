@@ -78,12 +78,12 @@ window.PachiSim = window.PachiSim || {};
   // RUSH中の当たり: 出玉（暴風アタック or 1500個）× 次の対戦相手
   function rushOutcomes(attackShare) {
     const list = [];
-    for (const [nextId, nextName, , , , pick] of OPPONENTS) {
-      const note = "次の相手：" + nextName;
+    // 次の相手は「次回：G-BATTLE RUSH（vs〇〇）」の行に出るので、見出しには繰り返さない
+    for (const [nextId, , , , , pick] of OPPONENTS) {
       for (const [n, w] of ATTACK) {
-        list.push(attackOutcome(n, attackShare * w * pick, nextId, "attack" + n + "To" + nextId, "暴風アタック／" + note));
+        list.push(attackOutcome(n, attackShare * w * pick, nextId, "attack" + n + "To" + nextId, "暴風アタック"));
       }
-      list.push({ weight: (1 - attackShare) * pick, rounds: 10, balls: 1400, nextState: nextId, tag: "r10To" + nextId, resultNote: note });
+      list.push({ weight: (1 - attackShare) * pick, rounds: 10, balls: 1400, nextState: nextId, tag: "r10To" + nextId });
     }
     return list;
   }
@@ -102,7 +102,7 @@ window.PachiSim = window.PachiSim || {};
       isRushEntry: false,
       onHit: {
         outcomes: [
-          { weight: 0.497, rounds: 10, balls: 1400, nextState: FIRST, tag: "toRush", resultNote: "G-BATTLE RUSH（vsデストロイア）" },
+          { weight: 0.497, rounds: 10, balls: 1400, nextState: FIRST, tag: "toRush" },
           { weight: 0.497, rounds: 10, balls: 1400, nextState: "normal", tag: "toNormal" },
           { weight: 0.006, rounds: 2, balls: 280, nextState: FIRST, tag: "chargeToRush", resultNote: "チャージからRUSH" },
         ],
@@ -129,8 +129,8 @@ window.PachiSim = window.PachiSim || {};
       isRushEntry: false,
       onHit: {
         outcomes: [
-          ...ATTACK.map(([n, w]) => attackOutcome(n, 0.377 * w, FIRST, "zoneAttack" + n, "暴風アタック／RUSH引き戻し")),
-          { weight: 0.31, rounds: 10, balls: 1400, nextState: FIRST, tag: "zoneToRush", resultNote: "RUSH引き戻し" },
+          ...ATTACK.map(([n, w]) => attackOutcome(n, 0.377 * w, FIRST, "zoneAttack" + n, "暴風アタック・引き戻し")),
+          { weight: 0.31, rounds: 10, balls: 1400, nextState: FIRST, tag: "zoneToRush", resultNote: "引き戻し" },
           { weight: 0.31, rounds: 10, balls: 1400, nextState: "zone", tag: "zoneAgain", resultNote: "暴風ZONE再セット" },
           { weight: 0.003, rounds: 2, balls: 280, nextState: FIRST, tag: "zoneCharge", resultNote: "チャージからRUSH" },
         ],

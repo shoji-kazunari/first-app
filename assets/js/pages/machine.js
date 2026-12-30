@@ -125,7 +125,7 @@
     // 見た目だけの部品なので、読み込めていない場合は何もしない空の実装で代える。
     const hitFx = PachiSim.hitFx
       ? PachiSim.hitFx.create({ container: els.simulationArea, soundToggle: $("fxSoundToggle") })
-      : { celebrate() {}, setStreak() {}, clear() {}, reachStart() {}, reachEnd() {}, sfx() {} };
+      : { celebrate() {}, setStreak() {}, clear() {}, dismiss() {}, reachStart() {}, reachEnd() {}, sfx() {} };
     reelDisplay.onReach = (tier) => hitFx.reachStart(tier);
     reelDisplay.onReachEnd = (match) => {
       hitFx.reachEnd(match); // 外れたときの音は、リーチの段階に合わせてhitFx側で鳴らす
@@ -441,6 +441,7 @@
 
     // 抽選が実際に進行中（ティック中）であることを示す下部帯の表示
     function showSpinningEffect() {
+      hitFx.dismiss();
       els.effectArea.dataset.kind = "spinning";
       els.effectArea.innerHTML = `<p class="effect-area__idle">抽選中</p>`;
     }
@@ -485,6 +486,20 @@
         ${ballsLine ? `<p class="effect-area__balls">${ballsLine}</p>` : ""}
         ${line2 ? `<p class="effect-area__sub">${line2}</p>` : ""}
       `;
+      fitEffectText();
+    }
+
+    // 下の帯は高さ固定（STARTボタンの位置を動かさないため）。機種によっては見出しや
+    // 「次回：〜」が長く、帯からはみ出して上の電飾の粒や下の縁に重なるので、
+    // 収まるまで文字だけを少しずつ小さくする（結果を出すたびに1回だけ測る）。
+    function fitEffectText() {
+      const el = els.effectArea;
+      el.style.removeProperty("--fit");
+      let scale = 1;
+      while (el.scrollHeight > el.clientHeight + 1 && scale > 0.62) {
+        scale = Math.round((scale - 0.06) * 100) / 100;
+        el.style.setProperty("--fit", String(scale));
+      }
     }
 
     // 1ロールを「強調（これから消化される）」→「消化（バースト/回転数更新）」の
@@ -711,6 +726,9 @@
 
         // リーチの段階（見た目だけ。抽選結果には影響しない）。当たりのときほど上の段階が出やすく、
         // ハズレでもまれにSPリーチ・激アツになる。転落式はリーチの間が無いので段階を付けない。
+        // RUSH中だけは「激アツ」を当たる回に限る。RUSH中は当たりが近いぶんリーチも多く、
+        // 激アツから外れるのが続くと、期待を裏切られる回数ばかり増えてつらいため。
+        const inRush = state.theme === "rush" || !!state.isRushEntry;
         let reachTier = "normal";
         if (plan.reach && !isFallState) {
           const r = Math.random();
@@ -720,7 +738,7 @@
               : r < 0.75
               ? "sp"
               : "normal"
-            : r < 0.03
+            : r < (inRush ? 0 : 0.03)
             ? "hot"
             : r < 0.25
             ? "sp"
@@ -953,7 +971,19 @@
       if (outcome.type === "hit" && outcome.balls > 0) {
         // RUSHに初めて入った当たりは一番派手に、出玉の多い当たり（3,000玉以上）がその次。
         const tier = !wasRushEntered && nowRushEntered ? "rush" : outcome.balls >= 3000 ? "big" : "hit";
-        hitFx.celebrate({ tier, sub: `+${PachiSim.format.ball(outcome.balls)}` });
+        // RUSHに入った一撃の当たりは、出玉を画面いっぱいに数え上げて見せる
+        const streakNow = streakResult.streak || streakResult.finishedStreak;
+        const payout =
+          streakNow && streakNow.rushEntered
+            ? {
+                balls: outcome.balls,
+                rounds: outcome.roundsUnknown ? null : outcome.displayRounds,
+                renchan: streakNow.hits.length,
+                total: streakNow.totalBalls,
+                entry: !wasRushEntered && nowRushEntered,
+              }
+            : null;
+        hitFx.celebrate({ tier, sub: `+${PachiSim.format.ball(outcome.balls)}`, payout });
       }
       hitFx.setStreak(
         session.streak && !streakResult.finished
