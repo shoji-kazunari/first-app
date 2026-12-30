@@ -142,7 +142,7 @@ window.PachiSim = window.PachiSim || {};
   for (const [id, name, prob, st, attackShare] of OPPONENTS) {
     states[id] = {
       id,
-      label: "G-BATTLE RUSH（vs" + name + "）",
+      label: "RUSH（vs" + name + "）",
       mode: "countDown",
       maxAttempts: st,
       probability: prob,

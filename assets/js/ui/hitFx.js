@@ -14,6 +14,8 @@ PachiSim.hitFx = (function () {
   const PREF_KEY = "pachisim.fxSound";
   const TITLES = { hit: "大当たり", big: "超大当たり", rush: "RUSH突入" };
   const PARTICLES = { hit: 14, big: 26, rush: 32 };
+  // RUSH中の出玉表示をレインボーにする出玉（画面に出る玉数）
+  const RAINBOW_BALLS = 4500;
 
   function readPref() {
     try {
@@ -519,6 +521,7 @@ PachiSim.hitFx = (function () {
     // payout: { balls, rounds, renchan, total, entry } … roundsは表示用の合計R（不明ならnull）
     function buildPayout(payout) {
       const el = document.createElement("div");
+      // 1回の当たりで4500玉以上は、数え上げが4500を超えた瞬間に金からレインボーに変える
       el.className = "fx-payout";
       const head = payout.entry ? "RUSH突入" : `RUSH ${PachiSim.format.number(payout.renchan)}連目`;
       el.innerHTML = `
@@ -532,6 +535,7 @@ PachiSim.hitFx = (function () {
       const target = payout.balls;
       if (reduce) {
         num.textContent = `+${PachiSim.format.number(target)}`;
+        if (target >= RAINBOW_BALLS) el.classList.add("fx-payout--rainbow");
       } else {
         const start = performance.now();
         const DUR = 750;
@@ -540,6 +544,9 @@ PachiSim.hitFx = (function () {
           const t = Math.min(1, (now - start) / DUR);
           const v = Math.round(target * (1 - Math.pow(1 - t, 3)));
           num.textContent = `+${PachiSim.format.number(v)}`;
+          if (v >= RAINBOW_BALLS && !el.classList.contains("fx-payout--rainbow")) {
+            el.classList.add("fx-payout--rainbow");
+          }
           if (t < 1) requestAnimationFrame(step);
           else el.classList.add("fx-payout--done");
         };
