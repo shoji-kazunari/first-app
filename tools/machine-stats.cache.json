@@ -1563,6 +1563,40 @@
    ]
   }
  },
+ "e-megamicafe269": {
+  "key": "fc0119c9d2307471009eb14b19982b875a092efd",
+  "stats": {
+   "cycles": 10000,
+   "avgInvestSpins": 265.3658,
+   "avgInvestYen": 16585.3625,
+   "avgBalls": 2557.2,
+   "rushRate": 0.3857,
+   "avgHitsInRush": 3.924034223489759,
+   "over10000": 0.0833,
+   "buckets": [
+    {
+     "label": "1,000個未満",
+     "rate": 0.7131
+    },
+    {
+     "label": "1,000〜2,999個",
+     "rate": 0.0578
+    },
+    {
+     "label": "3,000〜4,999個",
+     "rate": 0.0601
+    },
+    {
+     "label": "5,000〜9,999個",
+     "rate": 0.0857
+    },
+    {
+     "label": "10,000個以上",
+     "rate": 0.0833
+    }
+   ]
+  }
+ },
  "e-meihitensei": {
   "key": "d414c54ef9d9b7e5783eb89eb3648e7e4d922c3d",
   "stats": {
