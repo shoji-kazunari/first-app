@@ -149,17 +149,64 @@
   text-decoration: none;
 }
 
-/* 新台リリース欄の導入日（機種名の上に小さな札で出す。横に並べると機種名が細く折れるため） */
-.machine-link__date {
-  display: block;
-  width: fit-content;
-  margin-bottom: 4px;
-  padding: 2px 7px;
+/* 新台リリース欄: 1機種1行（導入日｜機種名｜確率）。機種名が長いときは末尾を「…」で省く */
+.new-release .related-machines {
+  gap: 6px;
+}
+
+.machine-link--row {
+  min-height: 44px;
+  padding: 8px var(--space-3);
+  gap: 8px;
+}
+
+.machine-link--row .machine-link__date {
+  flex: none;
+  min-width: 3.4em;
+  padding: 2px 6px;
   border-radius: 6px;
   background: var(--color-accent-strong);
-  color: #fff;
-  font-size: 0.72rem;
+  color: var(--color-surface);
+  font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   white-space: nowrap;
+}
+
+.machine-link--row .machine-link__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.85rem;
+}
+
+.machine-link--row .machine-link__prob {
+  flex: none;
+  margin-left: 0;
+}
+
+/* 項目の見出し（TOPだけ）。以前は薄い灰色の小さな文字で、区切りとして目に入らなかった。
+   左に色の帯を付け、濃く大きくして「ここから別の項目」と分かるようにする */
+.card__heading {
+  position: relative;
+  padding-left: 12px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.card__heading::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  bottom: 0.15em;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
 }

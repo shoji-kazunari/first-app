@@ -160,21 +160,26 @@ function byReleaseDesc(a, b) {
 
 // 機種へのリンク行（TOPの一覧と同じ見た目 .machine-link）。hrefPrefix はそのページから見たサイト直下
 function machineLinkItem(machine, format, hrefPrefix, { showReleaseDate = false } = {}) {
+  if (showReleaseDate && machine.releaseDate) {
+    // TOPの新台リリース欄: 1機種1行（導入日｜機種名｜確率）。機種名が長いときは末尾を省く
+    return (
+      `<a class="machine-link machine-link--row" href="${hrefPrefix}machines/${machine.slug}/">` +
+      `<time class="machine-link__date" datetime="${machine.releaseDate}">${releaseDateLabel(machine.releaseDate)}</time>` +
+      `<span class="machine-link__name">${escapeHtml(machine.name)}</span>` +
+      `<span class="machine-link__prob">${baseProbabilityLabel(machine, format)}</span></a>`
+    );
+  }
   return (
     `<a class="machine-link" href="${hrefPrefix}machines/${machine.slug}/">` +
-    `<span class="machine-link__name">` +
-    (showReleaseDate && machine.releaseDate
-      ? `<span class="machine-link__date">${releaseDateLabel(machine.releaseDate)}導入</span>`
-      : "") +
-    `${escapeHtml(machine.name)}` +
+    `<span class="machine-link__name">${escapeHtml(machine.name)}` +
     `<span class="machine-link__prob">${baseProbabilityLabel(machine, format)}</span></span></a>`
   );
 }
 
-// "2027-01-12" → "2027.1.12"（TOPの新台リリース欄で、いつ導入の台かをひと目で分かるようにする）
+// "2027-01-12" → "1/12"（TOPの新台リリース欄で、いつ導入の台かをひと目で分かるようにする）
 function releaseDateLabel(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${y}.${m}.${d}`;
+  const [, m, d] = iso.split("-").map(Number);
+  return `${m}/${d}`;
 }
 
 // 機種ページ下部の「ほかの機種」。JSを実行しない検索エンジンにも機種同士のつながりが
