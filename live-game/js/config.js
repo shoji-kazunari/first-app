@@ -19,6 +19,6 @@
       bpm: [124, 130, 136, 144],  // 250段ごとに速くなる
       slipRate: 0.002,            // キャラが1音ごとにうっかりミスする率
     },
-    voice: { pitch: 1.35, rate: 1.25, volume: 1 },
+    voice: { unknownName: 'そこのキミ', credit: 'VOICEVOX:四国めたん' }, // 録音に無い名前は、こう呼ぶ
   };
 })();

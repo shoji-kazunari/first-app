@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>千段リズム塔</title>
-<meta name="claude:search" content="投げ銭に反応する配信用リズムゲームの試作。小悪魔の配信者が声で実況しながら、3Dの塔の螺旋階段を拍に合わせて千段登る。ボタンで音を消したり岩を転がしたりして邪魔できる。上に配信者の部屋、下にゲーム画面、横に操作パネル。妨害配信、音ゲー。">
+<meta name="claude:search" content="投げ銭に反応する配信用リズムゲームの試作。小悪魔の配信者が声で実況しながら、3Dの塔の螺旋階段を拍に合わせて千段登る。ボタンで音を消したり岩を転がしたりして邪魔できる。上にネオンの光る配信者の部屋、下にゲーム画面、横に操作パネル。妨害配信、音ゲー。">
 <meta name="viewport" content="width=device-width">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=Mochiy+Pop+One&display=swap">
@@ -32,6 +32,7 @@
     <label>曲 <input type="range" id="musicVol" min="0" max="100" value="55"><output id="musicVolOut"></output></label>
     <label>声 <input type="range" id="voiceVol" min="0" max="100" value="100"><output id="voiceVolOut"></output></label>
     <p id="voiceStatus">スタートすると声が出ます</p>
+    <p>声: VOICEVOX:四国めたん</p>
   </section>
   <section>
     <h2>配信者用の調整</h2>
@@ -58,7 +59,8 @@
 <script src="js/games/spiral.js"></script>
 <script src="js/games/spiral-view.js"></script>
 <script src="js/music.js"></script>
-<script src="js/stage.js"></script>
+<script src="js/room.js"></script>
+<script src="js/games/spiral-hud.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -7,15 +7,13 @@
   const LEAD = [0, null, 2, null, 3, null, 2, 1, null, 3, null, 2, 1, null, 2, null];
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
-  window.LiveGame.createMusic = function (game, bus) {
+  window.LiveGame.createMusic = function (game, bus, audio) {
     const s = game.state;
     let ac = null; let out; let filter; let duck; let fx; let noise; let next = 0; let volume = 0.6;
 
     function start() {
-      if (ac) { ac.resume(); return; }
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      ac = new AC(); ac.resume();
+      audio.start(); if (ac || !audio.ctx) return;
+      ac = audio.ctx;
       const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
       out = ac.createGain(); out.gain.value = volume; out.connect(comp);
       fx = ac.createGain(); fx.gain.value = volume; fx.connect(comp);

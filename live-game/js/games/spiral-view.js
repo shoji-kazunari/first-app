@@ -33,7 +33,7 @@
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
   function makePal() {
-    const mat = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.55 });
+    const mat = (c) => new T.MeshLambertMaterial({ color: c });
     const ball = (c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(new T.SphereGeometry(r, 24, 18), mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
     const g = new T.Group(); // 正面は +z、足もとが原点
     const body = ball(0x4fdcc8, 0.62, 0, 0.58, 0, 1.08, 0.94, 1); g.add(body);
@@ -49,7 +49,7 @@
 
   LG.createSpiralView = function (canvas, game) {
     const s = game.state;
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const scene = new T.Scene(); scene.background = new T.Color(); scene.fog = new T.Fog(0xffffff, 22, 75);
     const cam = new T.PerspectiveCamera(50, 1, 0.1, 400);
     const sun = new T.DirectionalLight(0xfff0d8, 2.2); scene.add(new T.HemisphereLight(0xffffff, 0x70508a, 1.9), sun, sun.target);
@@ -57,10 +57,10 @@
 
     const height = s.top * RISE;
     const tex = wallTexture(); tex.repeat.set(4, height / 8);
-    const tower = new T.Mesh(new T.CylinderGeometry(4.5, 4.5, height + 30, 48, 1, true), new T.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    const tower = new T.Mesh(new T.CylinderGeometry(4.5, 4.5, height + 30, 48, 1, true), new T.MeshLambertMaterial({ map: tex }));
     tower.position.y = height / 2 - 15; scene.add(tower);
-    const cap = new T.Mesh(new T.CylinderGeometry(8.4, 4.5, 2, 48), new T.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 })); cap.position.y = height - 1.1; scene.add(cap);
-    const ground = new T.Mesh(new T.CylinderGeometry(26, 20, 4, 40), new T.MeshStandardMaterial({ color: 0xb8567e })); ground.position.y = -2.6; scene.add(ground);
+    const cap = new T.Mesh(new T.CylinderGeometry(8.4, 4.5, 2, 48), new T.MeshLambertMaterial({ color: 0xffd23f })); cap.position.y = height - 1.1; scene.add(cap);
+    const ground = new T.Mesh(new T.CylinderGeometry(26, 20, 4, 40), new T.MeshLambertMaterial({ color: 0xb8567e })); ground.position.y = -2.6; scene.add(ground);
     // 拍で光る輪
     const rings = [...Array(7)].map(() => { const m = new T.Mesh(new T.TorusGeometry(4.6, 0.1, 8, 64), new T.MeshBasicMaterial({ color: 0xffd23f })); m.rotation.x = Math.PI / 2; scene.add(m); return m; });
     for (let n = 100; n <= s.top; n += 100) {
@@ -68,7 +68,7 @@
       const p = at(n, 8.8); m.position.set(p.x, p.y + (n === s.top ? 4.5 : 3.2), p.z); scene.add(m);
     }
     // 遠くの浮き島と星
-    const island = new T.InstancedMesh(new T.ConeGeometry(3, 5, 7), new T.MeshStandardMaterial({ color: 0xa7507c, flatShading: true }), 90);
+    const island = new T.InstancedMesh(new T.ConeGeometry(3, 5, 7), new T.MeshLambertMaterial({ color: 0xa7507c, flatShading: true }), 90);
     const o = new T.Object3D(); const hash = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
     for (let i = 0; i < 90; i++) { const a = hash(i) * 6.28; const r = 32 + hash(i + 200) * 26; o.position.set(Math.cos(a) * r, i * (height / 86) - 6, Math.sin(a) * r); o.rotation.set(Math.PI, hash(i + 9) * 6, 0); o.scale.setScalar(0.6 + hash(i + 70) * 1.3); o.updateMatrix(); island.setMatrixAt(i, o.matrix); }
     scene.add(island);
@@ -77,18 +77,18 @@
     const stars = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 0.7, fog: false, transparent: true })); scene.add(stars);
 
     // 足場
-    const pads = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.34, 1.45), new T.MeshStandardMaterial({ roughness: 0.6 }), s.top + 1); pads.frustumCulled = false; scene.add(pads);
-    let built = null; const col = new T.Color();
+    const pads = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.34, 1.45), new T.MeshLambertMaterial({}), s.top + 1); pads.frustumCulled = false; scene.add(pads);
+    let built = null; let painted = ''; const range = [0, 0]; const col = new T.Color();
     function buildPads() {
       built = s.nodes; pads.count = s.nodes.length;
       s.nodes.forEach((n, i) => { const p = at(n.step, R - 0.2); o.position.set(p.x, p.y - 0.17, p.z); o.rotation.set(0, n.step * ANG, 0); o.scale.setScalar(1); o.updateMatrix(); pads.setMatrixAt(i, o.matrix); pads.setColorAt(i, DIM[game.zoneOf(n.step)]); });
-      pads.instanceMatrix.needsUpdate = true;
+      pads.instanceMatrix.needsUpdate = true; pads.instanceColor.clearUpdateRanges(); pads.instanceColor.needsUpdate = true; painted = ''; range[0] = range[1] = 0;
     }
 
     const pal = makePal(); const spin = new T.Group(); spin.add(pal); pal.position.y = 0; scene.add(spin);
     const shade = new T.Mesh(new T.CircleGeometry(0.6, 24), new T.MeshBasicMaterial({ color: 0x2b1230, transparent: true, opacity: 0.35 })); shade.rotation.x = -Math.PI / 2; scene.add(shade);
     const shield = new T.Mesh(new T.SphereGeometry(1.25, 24, 16), new T.MeshBasicMaterial({ color: 0x8ff5ff, transparent: true, opacity: 0.3, depthWrite: false })); scene.add(shield);
-    const rock = new T.Mesh(new T.DodecahedronGeometry(0.9, 0), new T.MeshStandardMaterial({ color: 0x6a5a68, flatShading: true })); scene.add(rock);
+    const rock = new T.Mesh(new T.DodecahedronGeometry(0.9, 0), new T.MeshLambertMaterial({ color: 0x6a5a68, flatShading: true })); scene.add(rock);
     // 破片と紙吹雪
     const bits = [...Array(50)].map(() => { const m = new T.Mesh(new T.BoxGeometry(0.22, 0.22, 0.22), new T.MeshBasicMaterial()); m.visible = false; m.v = new T.Vector3(); m.life = 0; scene.add(m); return m; });
     let bi = 0;
@@ -102,15 +102,20 @@
       if (built !== s.nodes) buildPads();
       const step = game.pos(); const f = s.mode === 'hop' ? game.hop() : 0;
       const beatPulse = Math.pow(1 - (s.beat % 1), 2);
-      // 足場の色。次の数個だけ、跳ぶ段数の色で光らせる
-      for (let i = Math.max(0, s.k - 14); i < Math.min(s.nodes.length, s.k + 40); i++) {
-        const n = s.nodes[i]; const ahead = i - s.k;
-        col.copy(DIM[game.zoneOf(n.step)]);
-        if (s.fever > 0) col.setHSL((n.step * 0.03 + t) % 1, 0.9, 0.62);
-        else if (!s.mute && ahead >= 0 && ahead < 7) col.lerp(PAD[n.n], 1 - ahead * 0.11);
-        pads.setColorAt(i, col);
+      // 足場の色。次の数個だけ、跳ぶ段数の色で光らせる。変わったときに、その周りだけ塗り直す
+      const look2 = s.k + (s.mute ? 'm' : s.fever > 0 ? 'f' : '');
+      if (look2 !== painted) {
+        painted = look2; const from = Math.max(0, s.k - 10); const to = Math.min(s.nodes.length, s.k + 26); const pc = pads.instanceColor; pc.clearUpdateRanges();
+        for (const [a, b2, lit] of [[range[0], range[1], false], [from, to, true]]) {
+          for (let i = a; i < b2; i++) {
+            const n = s.nodes[i]; if (!n) break; const ahead = i - s.k; col.copy(DIM[game.zoneOf(n.step)]);
+            if (lit && s.fever > 0) col.setHSL((n.step * 0.03 + t) % 1, 0.9, 0.62); else if (lit && !s.mute && ahead >= 0 && ahead < 7) col.lerp(PAD[n.n], 1 - ahead * 0.11);
+            pads.setColorAt(i, col);
+          }
+          if (b2 > a) pc.addUpdateRange(a * 3, (b2 - a) * 3);
+        }
+        range[0] = from; range[1] = to; pc.needsUpdate = true;
       }
-      pads.instanceColor.needsUpdate = true;
 
       // キャラ
       const p = at(step); const size = s.k > s.from ? s.nodes[s.k].step - s.nodes[s.from].step : 0;

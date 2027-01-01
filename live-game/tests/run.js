@@ -8,6 +8,7 @@ for (const f of ['core', 'config', 'director', 'games/spiral', 'character/lines'
   (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
 }
 const LG = window.LiveGame;
+const recorded = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/voice/voice.json'), 'utf8')); const missing = new Set();
 function seeded(a) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -19,7 +20,7 @@ function setup(seed) {
   const storage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
   const memory = LG.createMemory(storage);
   let game = null;
-  const brain = LG.createBrain({ bus, lines: LG.lines, names: LG.config.names, memory, rng, voice: { on: false, speaking: false, speak() {} }, getStatus: () => (game ? game.status() : {}) });
+  const brain = LG.createBrain({ bus, lines: LG.lines, names: LG.config.names, memory, rng, unknownName: LG.config.voice.unknownName, voice: { speaking: false, has: (x) => { if (!(x in recorded)) missing.add(x); return x in recorded; }, speak(x) { if (!(x in recorded)) missing.add('!' + x); } }, getStatus: () => (game ? game.status() : {}) });
   bus.on('game', (e) => events.push(e));
   game = LG.games.spiral({ config: LG.config.spiral, rng, emit: (type, d) => bus.emit('game', { type, ...d }) });
   const director = LG.createDirector({ bus, config: LG.config.director, getGame: () => game });
@@ -89,6 +90,9 @@ const tests = {
     const s = a.game.state; const play = (wrong) => () => { if (s.beat >= s.T && !s.pressed) a.game.press(wrong ? (s.nodes[s.k].n % 3) + 1 : s.nodes[s.k].n); };
     a.step(30, play(false)); assert(s.combo > 20, 'combo ' + s.combo);
     a.step(3, play(true)); assert(has(a, 'tumble'));
+  },
+  '話すセリフは、知らない名前でも全部録音がある'() {
+    assert.deepEqual([...missing].filter((x) => x[0] === '!'), []);
   },
   '妨害の一時停止: 捨てずに待たせ、応援は通す'() {
     const a = setup(4); a.director.settings.hinderPaused = true;

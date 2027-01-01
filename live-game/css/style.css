@@ -4,7 +4,7 @@ html,body{height:100%}
 body{margin:0;background:#35163a;color:#fff3ea;font:16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;display:grid;grid-template:minmax(0,1fr)/auto minmax(0,1fr);overflow:hidden}
 [hidden]{display:none!important}
 #cast{height:100%;aspect-ratio:9/16;position:relative;background:#2b1230;user-select:none;-webkit-user-select:none}
-#cam{display:block;width:100%;height:22.65625%}
+#cam{display:block;width:100%;height:22.65625%;background:#3b1d3f url(../assets/room/back.jpg) center/100% 100%}
 #play{position:absolute;inset:22.65625% 0 0}
 #world,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}
 #start{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);padding:14px 28px;background:#ffd23f;color:#2b1230;font:400 22px "Mochiy Pop One","Yu Gothic",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 6px 0 #a8741a}

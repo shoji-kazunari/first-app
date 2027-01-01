@@ -30,7 +30,7 @@
   };
 
   // getStatus はゲームの今の状況。セリフの {step} などに使う
-  LG.createBrain = function ({ bus, lines, names, memory, voice, getStatus, rng = Math.random }) {
+  LG.createBrain = function ({ bus, lines, names, memory, voice, unknownName, getStatus, rng = Math.random }) {
     const c = { expr: 'smug', text: '', age: 99, hold: 0, prio: 0 };
     const last = {};
     let idle = 7;
@@ -41,42 +41,43 @@
       if (list.length > 1 && list[i] === last[list[0]]) i = (i + 1) % list.length;
       return (last[list[0]] = list[i]);
     }
-    function say(list, expr, prio, vars) {
+    function say(key, expr, prio, vars) {
       if (prio <= c.prio && busy()) return;
-      const v = Object.assign({}, names, getStatus(), vars);
-      c.text = pick(list).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+      const v = LG.roundSpoken(Object.assign({}, names, getStatus(), vars));
+      const line = pick(lines[key]);
+      c.text = LG.fillLine(line, v);
+      if (v.user && !voice.has(c.text)) c.text = LG.fillLine(line, Object.assign(v, { user: unknownName }));
       c.expr = expr; c.prio = prio; c.age = 0; c.hold = 0.5 + c.text.length * 0.11;
-      idle = c.hold + 2.5 + rng() * 3;
-      voice.speak(c.text, expr);
+      idle = c.hold + 2 + rng() * 2.5;
+      voice.speak(c.text);
       bus.emit('say', { text: c.text, expr });
     }
 
     const react = {
-      start: () => say(lines.start, 'happy', 2),
+      start: () => say('start', 'happy', 2),
       hindered(d) {
         const m = memory.add(d.user, 'hinder');
-        const grudge = m.hinder >= 3 && d.tier < 3 && rng() < 0.5;
-        say(grudge ? lines.grudge : lines.hindered[d.tier - 1], grudge ? 'angry' : 'shock', 2 + d.tier, { user: d.user.name, count: m.hinder });
+        const grudge = m.hinder >= 3 && d.tier < 3 && rng() < 0.4;
+        say(grudge ? 'grudge' : 'hindered' + d.tier, grudge ? 'angry' : 'shock', 2 + d.tier, { user: d.user.name });
       },
       helped(d) {
         const m = memory.add(d.user, 'help');
-        const list = d.tier < 3 && m.hinder > 0 && m.help === 1 ? lines.regret
-          : d.tier < 3 && m.help >= 3 && rng() < 0.5 ? lines.regular : lines.helped[d.tier - 1];
-        say(list, d.tier === 1 ? 'blush' : 'happy', 2 + d.tier, { user: d.user.name });
+        const key = d.tier < 3 && m.hinder > 0 && m.help === 1 ? 'regret' : d.tier < 3 && m.help >= 3 && rng() < 0.5 ? 'regular' : 'helped' + d.tier;
+        say(key, d.tier === 1 ? 'blush' : 'happy', 2 + d.tier, { user: d.user.name });
       },
-      blocked: (d) => say(lines.blocked, 'smug', 6, { user: d.user.name, label: d.label }),
-      dodged: (d) => say(lines.dodged, 'happy', 6, { user: d.user.name }),
-      tumble: (d) => say(lines.tumble, 'shock', 7, { steps: d.steps }),
+      blocked: (d) => say('blocked', 'smug', 6, { user: d.user.name }),
+      dodged: (d) => say('dodged', 'happy', 6, { user: d.user.name }),
+      tumble: (d) => say('tumble', 'shock', 7, { steps: d.steps }),
       fell(d) {
         const big = d.steps >= 40;
-        say(!big ? lines.fellSmall : d.user ? lines.fellBy : lines.fellBig, !big ? 'dizzy' : d.user ? 'angry' : 'cry', 8, { steps: d.steps, user: d.user && d.user.name });
+        say(!big ? 'fellSmall' : d.user ? 'fellBy' : 'fellBig', !big ? 'dizzy' : d.user ? 'angry' : 'cry', 8, { steps: d.steps, user: d.user && d.user.name });
       },
-      slip: () => say(lines.slip, 'blush', 1),
-      streak: (d) => say(lines.streak, 'smug', 2, { count: d.count }),
-      checkpoint: (d) => say(lines.checkpoint, 'happy', 1, { no: d.no }),
-      nearGoal: () => say(lines.nearGoal, 'shock', 5),
-      win: () => say(lines.win, 'happy', 9),
-      timeup: () => say(lines.timeup, 'cry', 9),
+      slip: () => say('slip', 'blush', 1),
+      streak: (d) => say('streak', 'smug', 2, { count: d.count }),
+      checkpoint: (d) => say('checkpoint', 'happy', 1, { no: d.no }),
+      nearGoal: () => say('nearGoal', 'shock', 5),
+      win: () => say('win', 'happy', 9),
+      timeup: () => say('timeup', 'cry', 9),
     };
     bus.on('game', (e) => { if (react[e.type]) react[e.type](e); });
 
@@ -84,9 +85,9 @@
       c.age += dt; idle -= dt;
       if (!busy()) { c.prio = 0; if (c.age > c.hold + 0.5) c.expr = 'smug'; }
       // 黙らない。調子がいいほど煽って、邪魔したくさせる
-      if (idle <= 0 && !busy()) say(getStatus().combo >= 30 && rng() < 0.6 ? lines.cocky : lines.idle, 'smug', 0);
+      if (idle <= 0 && !busy()) say(getStatus().combo >= 30 && rng() < 0.5 ? 'cocky' : 'idle', 'smug', 0);
     };
-    Object.defineProperty(c, 'talking', { get: () => (voice.on ? voice.speaking : c.age < c.hold - 0.4) });
+    Object.defineProperty(c, 'talking', { get: () => voice.speaking });
     return c;
   };
 })();

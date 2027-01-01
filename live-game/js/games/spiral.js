@@ -22,7 +22,7 @@
   LG.games.spiral = function ({ config, emit, rng = Math.random }) {
     const top = config.steps;
     let slipRate = config.slipRate;
-    const s = { top, nodes: [], beat: 0, bpm: config.bpm[0], manual: false, burst: 0 };
+    const s = { top, nodes: [], beat: 0, bpm: config.bpm[0], manual: false, burst: 0, taps: 0 };
     const zoneOf = (step) => Math.min(3, Math.floor((step / top) * 4));
     const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
     const sec = (beats) => (beats * 60) / s.bpm;
@@ -79,7 +79,7 @@
       if (off > GOOD) return;
       const ok = n === s.nodes[s.k].n;
       s.pressed = { n, judge: ok ? (off <= PERFECT ? 'perfect' : 'good') : 'miss' };
-      s.judge = s.pressed.judge; s.judgeAge = 0;
+      s.judge = s.pressed.judge; s.judgeAge = 0; s.taps++;
     }
 
     // 落ちる段数。コンボが続くほど痛い（＝邪魔する狙い目になる）
@@ -193,6 +193,8 @@
     reset();
     return {
       title: '千段リズム塔',
+      // 部屋（room.js）へ渡すもの。どのゲームもこの3つを返す
+      room: () => ({ pulse: s.mode === 'hop' && !s.mute ? Math.pow(1 - (s.beat % 1), 2) : 0, taps: s.taps, glow: s.mute ? '#55506a' : s.mode === 'tumble' ? '#ff3a5c' : s.fever > 0 ? '#ffd23f' : '#7fe9ff' }),
       effects, update, apply, press, reset, state: s, pos, hop, danger: () => danger(false), zoneOf,
       canAccept(side) {
         if (s.phase !== 'play' || s.mode !== 'hop' || s.fever > 0) return false;
