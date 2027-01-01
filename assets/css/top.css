@@ -141,6 +141,12 @@
   text-decoration: none;
 }
 
+/* Xシェアボタン。色や形は.btnのまま、ロゴと文字の縦位置だけ揃える */
+.share-x__icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
 .top-cta {
   text-align: center;
 }
