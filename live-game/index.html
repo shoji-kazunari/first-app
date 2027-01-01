@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ベルナの塔登り</title>
+<meta name="claude:search" content="投げ銭に反応する配信用ゲームの試作。小悪魔のキャラが自分で塔を登り、ボタンで妨害や応援を送ると落ちたり飛んだりして反応する。縦長のゲーム画面と操作パネルが並ぶ。妨害配信、視聴者参加型ゲーム。">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=Mochiy+Pop+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="stage" width="720" height="1280" role="img" aria-label="キャラが塔を登るゲーム画面"></canvas>
+<main>
+  <h1 data-name="{me}の塔登り">塔登り</h1>
+  <div class="row">
+    <label>投げる人 <select id="viewer"></select></label>
+    <label><input type="checkbox" id="auto"> 自動で投げ銭</label>
+    <label><input type="checkbox" id="sound"> 効果音</label>
+  </div>
+  <section><h2>妨害する</h2><div class="gifts" id="hinder"></div></section>
+  <section><h2>応援する</h2><div class="gifts" id="help"></div></section>
+  <section>
+    <h2>配信者用の調整</h2>
+    <div class="row"><label><input type="checkbox" id="hold"> 妨害を一時停止</label><span id="queue">順番待ち 0件</span></div>
+    <label>妨害の間隔 <input type="range" id="gap" min="0" max="15" value="3"><output id="gapOut"></output></label>
+    <label>自分でミスする率 <input type="range" id="miss" min="0" max="25" value="10"><output id="missOut"></output></label>
+  </section>
+  <section>
+    <h2 data-name="{me}が覚えている人">覚えている人</h2>
+    <div class="two"><div>邪魔した人<ul id="foes"></ul></div><div>助けた人<ul id="friends"></ul></div></div>
+    <p><button type="button" class="plain" id="forget">記憶を全部消す</button></p>
+  </section>
+</main>
+<script src="js/core.js"></script>
+<script src="js/config.js"></script>
+<script src="js/director.js"></script>
+<script src="js/sources/test.js"></script>
+<script src="js/character/look.js"></script>
+<script src="js/character/lines.js"></script>
+<script src="js/character/brain.js"></script>
+<script src="js/games/tower.js"></script>
+<script src="js/games/tower-view.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

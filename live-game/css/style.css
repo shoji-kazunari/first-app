@@ -1,0 +1,31 @@
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#35163a;color:#fff3ea;font:16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;display:grid;grid-template-columns:auto minmax(0,1fr);overflow:hidden}
+#stage{height:100%;aspect-ratio:9/16;display:block;background:#d64a62}
+main{overflow-y:auto;padding:20px max(20px,env(safe-area-inset-right)) 28px 20px;display:flex;flex-direction:column;gap:18px;max-width:620px}
+h1{font:400 26px/1.15 "Mochiy Pop One","Yu Gothic",sans-serif;margin:0;color:#ffd76a}
+h2{font-size:16px;margin:0 0 8px}
+p{margin:4px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.gifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:12px;border:0}
+.gifts button{padding:10px 4px;cursor:pointer;color:#fff;box-shadow:0 5px 0 #0006;touch-action:manipulation}
+.gifts button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+.gifts b,.gifts span{display:block}.gifts span{font-size:13px}
+.hinder{background:#c81a45}.help{background:#0a756f}
+select,.plain{background:#54305a;padding:0 14px;font-size:16px}
+.plain{cursor:pointer}
+label{display:flex;align-items:center;gap:10px;min-height:44px}
+input[type=checkbox]{width:24px;height:24px;accent-color:#ffd76a}
+input[type=range]{flex:1;accent-color:#ffd76a;height:32px}
+output{width:3em;text-align:right}
+:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+ul{margin:0;padding:0;list-style:none}
+@media(max-aspect-ratio:1/1){
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:60% minmax(0,1fr)}
+  #stage{margin:auto}
+  main{padding:12px 16px 28px;gap:12px;max-width:none;width:100%}
+  h1{display:none}
+}
