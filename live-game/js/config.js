@@ -1,19 +1,24 @@
 /* 名前と調整値。キャラの名前を変えるのは、この names だけでよい。
-   セリフや画面の中の {me} {pal} は、表示するときにここの名前へ置き換わる。 */
+   セリフや画面の中の {me} {pal} は、使うときにここの名前へ置き換わる。 */
 (function () {
   'use strict';
   window.LiveGame.config = {
     names: { me: 'ベルナ', pal: 'もちゃ' },
-    game: 'tower',
+    game: 'spiral',
     director: {
-      hinderGap: 3,      // 妨害と妨害のあいだの秒数
+      hinderGap: 5,      // 妨害と妨害のあいだの秒数
       helpGap: 1,        // 応援と応援のあいだの秒数
       // 金額・コイン数などの「値」を強さに直す境目（テスト用の仮の値）
       tiers: [{ min: 1000, tier: 3 }, { min: 100, tier: 2 }, { min: 0, tier: 1 }],
       nameMax: 12,
-      ngWords: ['死ね', '殺す', 'しね', 'ころす'], // 配信前に必ず増やすこと
+      ngWords: ['死ね', '殺す', 'しね', 'ころす'], // 名前は読み上げる。配信前に必ず増やすこと
       ngReplacement: '名無し',
     },
-    tower: { floors: 8, stepsPerFloor: 12, timeLimit: 480, missRate: 0.1 },
+    spiral: {
+      steps: 1000, timeLimit: 600,
+      bpm: [124, 130, 136, 144],  // 250段ごとに速くなる
+      slipRate: 0.002,            // キャラが1音ごとにうっかりミスする率
+    },
+    voice: { pitch: 1.35, rate: 1.25, volume: 1 },
   };
 })();

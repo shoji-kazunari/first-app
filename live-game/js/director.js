@@ -40,9 +40,9 @@
       wait.hinder = Math.max(0, wait.hinder - dt);
       wait.help = Math.max(0, wait.help - dt);
       const game = getGame();
-      if (!queue.length || !game.canAccept()) return;
+      if (!queue.length) return;
       // 届いた順。ただし間隔待ち・停止中の側は飛ばす（捨てずに残す）
-      const i = queue.findIndex((g) => wait[g.side] === 0 && !(g.side === 'hinder' && settings.hinderPaused));
+      const i = queue.findIndex((g) => wait[g.side] === 0 && game.canAccept(g.side) && !(g.side === 'hinder' && settings.hinderPaused));
       if (i < 0) return;
       const gift = queue.splice(i, 1)[0];
       wait[gift.side] = gift.side === 'hinder' ? settings.hinderGap : settings.helpGap;

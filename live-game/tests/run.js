@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 global.window = {};
-for (const f of ['core', 'config', 'director', 'games/tower', 'character/lines', 'character/brain']) {
+for (const f of ['core', 'config', 'director', 'games/spiral', 'character/lines', 'character/brain']) {
   (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
 }
 const LG = window.LiveGame;
@@ -18,55 +18,84 @@ function setup(seed) {
   const store = {};
   const storage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
   const memory = LG.createMemory(storage);
-  const brain = LG.createBrain({ bus, lines: LG.lines, names: LG.config.names, memory, rng });
+  let game = null;
+  const brain = LG.createBrain({ bus, lines: LG.lines, names: LG.config.names, memory, rng, voice: { on: false, speaking: false, speak() {} }, getStatus: () => (game ? game.status() : {}) });
   bus.on('game', (e) => events.push(e));
-  const game = LG.games.tower({ config: LG.config.tower, rng, emit: (type, d) => bus.emit('game', { type, ...d }) });
+  game = LG.games.spiral({ config: LG.config.spiral, rng, emit: (type, d) => bus.emit('game', { type, ...d }) });
   const director = LG.createDirector({ bus, config: LG.config.director, getGame: () => game });
   const step = (sec, each) => { for (let i = 0; i < sec * 60; i++) { if (each) each(i); director.update(1 / 60); game.update(1 / 60); brain.update(1 / 60); } };
   return { rng, bus, events, memory, storage, game, director, brain, step };
 }
 const gift = (side, value, name = 'みかん') => ({ platform: 'test', userId: name, name, side, value });
+const until = (a, fn, max = 60) => { let t = 0; while (!fn()) { a.step(1 / 60); t += 1 / 60; assert(t < max, '起きるはずの事が起きない'); } return t; };
+const has = (a, type) => a.events.some((e) => e.type === type);
 const tests = {
-  '邪魔なしなら必ず登り切る'() {
+  '譜面は0段から1000段まで、1〜3段の幅でつながる'() {
+    for (let n = 1; n <= 20; n++) {
+      const { nodes, top } = setup(n).game.state;
+      nodes.forEach((d, i) => { if (i < nodes.length - 1) { assert(d.n >= 1 && d.n <= 3); assert.equal(d.step + d.n, nodes[i + 1].step); } });
+      assert.equal(nodes[nodes.length - 1].step, top);
+    }
+  },
+  '邪魔なしなら登り切る'() {
     const times = [];
-    for (let n = 1; n <= 20; n++) {
+    for (let n = 1; n <= 30; n++) {
       const a = setup(n); let t = 0;
-      while (!a.events.some((e) => e.type === 'win' || e.type === 'timeup')) { a.step(1); t++; }
-      assert(a.events.some((e) => e.type === 'win'), 'seed ' + n); times.push(t);
+      while (!has(a, 'win') && !has(a, 'timeup')) { a.step(1); t++; }
+      if (has(a, 'win')) times.push(t);
     }
-    console.log('   所要秒', Math.min(...times), '〜', Math.max(...times));
+    times.sort((x, y) => x - y);
+    console.log(`   ${times.length}/30回 所要秒 ${times[0]}〜${times[times.length - 1]} 中央${times[times.length >> 1]}`);
+    assert(times.length >= 29);
   },
-  'ギフトが飛び交っても壊れず、次の回へ進む'() {
-    let win = 0, end = 0;
-    for (let n = 1; n <= 20; n++) {
-      const a = setup(n);
-      a.step(1200, (i) => {
-        if (i % 240 === 0) a.director.receive(gift(a.rng() < 0.55 ? 'hinder' : 'help', [10, 10, 300, 3000][Math.floor(a.rng() * 4)], 'v' + Math.floor(a.rng() * 5)));
-        const p = a.game.state.p;
-        assert(Number.isFinite(p.x) && p.x >= 50 && p.x <= 670 && p.y >= -60, `seed ${n} x=${p.x} y=${p.y}`);
-      });
-      assert(!/[{}]|undefined/.test(a.brain.text), a.brain.text);
-      win += a.events.filter((e) => e.type === 'win').length;
-      end += a.events.filter((e) => e.type === 'win' || e.type === 'timeup').length;
-      assert(end > 0);
+  'ギフトが飛び交っても壊れない'() {
+    for (const gapSec of [6, 12, 20]) {
+      let win = 0, end = 0, fall = [];
+      for (let n = 1; n <= 10; n++) {
+        const a = setup(n);
+        a.step(1800, (i) => {
+          if (i % (gapSec * 60) === 0) a.director.receive(gift(a.rng() < 0.55 ? 'hinder' : 'help', [10, 10, 300, 3000][Math.floor(a.rng() * 4)], 'v' + Math.floor(a.rng() * 5)));
+          const p = a.game.pos(); assert(p >= 0 && p <= 1000, 'pos ' + p);
+        });
+        assert(!/[{}]|undefined|NaN/.test(a.brain.text), a.brain.text);
+        win += a.events.filter((e) => e.type === 'win').length;
+        end += a.events.filter((e) => e.type === 'win' || e.type === 'timeup').length;
+        fall.push(...a.events.filter((e) => e.type === 'fell' && e.user).map((e) => e.steps));
+      }
+      assert(end > 0); fall.sort((x, y) => x - y);
+      console.log(`   ${gapSec}秒に1回: 登頂 ${win}/${end}  邪魔での落下 中央${fall[fall.length >> 1]}段 最大${fall[fall.length - 1]}段`);
     }
-    console.log('   登頂', win, '/', end, '回');
   },
-  '効果: 落とす・飛ばす・防ぐ'() {
-    const a = setup(3); a.game.setSkill(0); a.step(45);
-    const at = () => a.game.status().step;
-    let b = at(); a.director.receive(gift('help', 3000)); a.step(2.6); assert(at() >= b + 12);
-    b = at(); a.director.receive(gift('hinder', 3000)); a.step(2); assert(at() <= b - 12);
-    a.director.receive(gift('help', 300)); a.step(1); assert.equal(a.game.state.p.shield, 1);
-    a.step(3); a.director.receive(gift('hinder', 300)); a.step(3);
-    assert.equal(a.game.state.p.shield, 0); assert(a.events.some((e) => e.type === 'blocked'));
+  'コンボが続くほど、落ちる段数が増える'() {
+    const a = setup(3); a.game.setSkill(0); const d0 = a.game.danger(); a.step(60); assert(a.game.danger() > d0 + 30);
+  },
+  '巨大岩は必ず当たり、バリアなら防ぐ'() {
+    const a = setup(3); a.game.setSkill(0); a.step(70);
+    a.director.receive(gift('hinder', 3000)); until(a, () => has(a, 'fell'));
+    assert(a.events.find((e) => e.type === 'fell').steps >= 60);
+    a.director.receive(gift('help', 300)); a.step(6); assert.equal(a.game.state.shield, 1);
+    a.director.receive(gift('hinder', 3000)); until(a, () => has(a, 'blocked')); assert.equal(a.game.state.shield, 0);
+  },
+  '音消しは手拍子で戻り、フィーバーは進む'() {
+    const a = setup(4); a.game.setSkill(0); a.step(20);
+    a.director.receive(gift('hinder', 10)); until(a, () => a.game.state.mute);
+    a.director.receive(gift('help', 10)); a.step(0.1); assert(!a.game.state.mute);
+    const b = a.game.pos(); a.director.receive(gift('help', 3000)); until(a, () => a.game.state.fever > 0); until(a, () => a.game.state.fever === 0);
+    console.log('   フィーバー +' + Math.round(a.game.pos() - b) + '段'); assert(a.game.pos() > b + 60);
+    assert.equal(a.game.state.T % 1, 0); a.step(4); assert(!has(a, 'tumble'));
+  },
+  '人が遊ぶ: 押さないと落ち、拍どおりなら続き、段数違いは落ちる'() {
+    const a = setup(5); a.game.setManual(true); a.step(20); assert(has(a, 'slip') && a.game.pos() === 0);
+    const s = a.game.state; const play = (wrong) => () => { if (s.beat >= s.T && !s.pressed) a.game.press(wrong ? (s.nodes[s.k].n % 3) + 1 : s.nodes[s.k].n); };
+    a.step(30, play(false)); assert(s.combo > 20, 'combo ' + s.combo);
+    a.step(3, play(true)); assert(has(a, 'tumble'));
   },
   '妨害の一時停止: 捨てずに待たせ、応援は通す'() {
     const a = setup(4); a.director.settings.hinderPaused = true;
-    a.director.receive(gift('hinder', 10)); a.director.receive(gift('help', 10)); a.step(5);
+    a.director.receive(gift('hinder', 10)); a.director.receive(gift('help', 10)); a.step(12);
     assert(!a.events.some((e) => e.type === 'hindered')); assert(a.events.some((e) => e.type === 'helped'));
     assert.equal(a.director.pending(), 1);
-    a.director.settings.hinderPaused = false; a.step(3); assert.equal(a.director.pending(), 0);
+    a.director.settings.hinderPaused = false; a.step(5); assert.equal(a.director.pending(), 0);
   },
   '名前のそうじと、不正な入力'() {
     const d = setup(5).director;
@@ -75,7 +104,7 @@ const tests = {
     assert.equal(d.receive({ side: 'x', value: 1 }), null); assert.equal(d.receive(gift('help', 'abc')), null);
   },
   '記憶は保存され、消せる'() {
-    const a = setup(6); a.director.receive(gift('hinder', 10)); a.step(3);
+    const a = setup(6); a.director.receive(gift('hinder', 10)); a.step(12);
     const m = LG.createMemory(a.storage); assert.equal(m.top('hinder', 3)[0].name, 'みかん');
     m.clear(); assert.equal(LG.createMemory(a.storage).top('hinder', 3).length, 0);
   },

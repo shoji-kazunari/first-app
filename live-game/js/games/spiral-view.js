@@ -1,0 +1,166 @@
+/* 螺旋の塔の絵（three.js）。spiral.js の状態を読むだけで、書き換えない。
+   カメラがキャラを追って回るので、塔のほうが回って見える。 */
+(function () {
+  'use strict';
+  const LG = window.LiveGame;
+  const T = window.THREE;
+  const ANG = (Math.PI * 2) / 26; // 1段ぶんの角度
+  const RISE = 0.52;              // 1段ぶんの高さ
+  const R = 6.5;
+  const SKY = [0xff9e6d, 0xff5f86, 0x5b2a86, 0x0c1038].map((c) => new T.Color(c));
+  const PAD = [0xffffff, 0xfff3dc, 0xffd23f, 0xff4f81].map((c) => new T.Color(c)); // 次のジャンプが1/2/3段
+  const DIM = [0x9a6a8a, 0xb5688f, 0x6f5bb5, 0x4b62b8].map((c) => new T.Color(c));
+
+  function wallTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d');
+    g.fillStyle = '#7d5a86'; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) {
+      const l = 44 + ((x * 7 + y * 13) % 5) * 2; g.fillStyle = `hsl(292 20% ${l}%)`;
+      g.fillRect(x * 64 + (y % 2) * 32 + 3, y * 64 + 3, 58, 58);
+    }
+    for (const [x, y] of [[110, 120], [366, 376]]) {
+      g.fillStyle = '#3a2147'; g.beginPath(); g.arc(x, y, 40, Math.PI, 0); g.lineTo(x + 40, y + 74); g.lineTo(x - 40, y + 74); g.fill();
+      g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x, y, 28, Math.PI, 0); g.lineTo(x + 28, y + 64); g.lineTo(x - 28, y + 64); g.fill();
+      g.fillStyle = '#3a2147'; g.fillRect(x - 3, y - 30, 6, 96); g.fillRect(x - 30, y + 14, 60, 6);
+    }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function signTexture(text) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d');
+    g.fillStyle = '#2b1230'; g.beginPath(); g.roundRect(8, 8, 496, 176, 40); g.fill();
+    g.lineWidth = 12; g.strokeStyle = '#ffd23f'; g.stroke();
+    g.fillStyle = '#fff'; g.font = '110px "Mochiy Pop One","Yu Gothic",sans-serif'; g.textAlign = 'center'; g.fillText(text, 256, 136);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function makePal() {
+    const mat = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.55 });
+    const ball = (c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(new T.SphereGeometry(r, 24, 18), mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
+    const g = new T.Group(); // 正面は +z、足もとが原点
+    const body = ball(0x4fdcc8, 0.62, 0, 0.58, 0, 1.08, 0.94, 1); g.add(body);
+    g.add(ball(0xe6fff9, 0.4, 0, 0.45, 0.31, 1, 0.8, 0.85));
+    for (const d of [-1, 1]) {
+      g.add(ball(0x15303a, 0.085, d * 0.22, 0.74, 0.55, 1, 1.35, 0.6), ball(0xffffff, 0.03, d * 0.22 + 0.03, 0.8, 0.61));
+      g.add(ball(0xff9fb0, 0.085, d * 0.38, 0.58, 0.48, 1.2, 0.7, 0.5), ball(0x2aa898, 0.17, d * 0.25, 0.08, 0.1, 1, 0.6, 1.4));
+      const wing = ball(0x2aa898, 0.3, d * 0.72, 0.68, -0.1, 1, 0.5, 0.25); wing.name = 'wing' + d; g.add(wing);
+    }
+    g.add(ball(0x4fdcc8, 0.13, 0, 1.2, 0), ball(0x4fdcc8, 0.09, 0.1, 1.34, 0));
+    return g;
+  }
+
+  LG.createSpiralView = function (canvas, game) {
+    const s = game.state;
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+    const scene = new T.Scene(); scene.background = new T.Color(); scene.fog = new T.Fog(0xffffff, 22, 75);
+    const cam = new T.PerspectiveCamera(50, 1, 0.1, 400);
+    const sun = new T.DirectionalLight(0xfff0d8, 2.2); scene.add(new T.HemisphereLight(0xffffff, 0x70508a, 1.9), sun, sun.target);
+    const at = (step, r = R) => { const a = step * ANG; return new T.Vector3(Math.cos(a) * r, step * RISE, -Math.sin(a) * r); };
+
+    const height = s.top * RISE;
+    const tex = wallTexture(); tex.repeat.set(4, height / 8);
+    const tower = new T.Mesh(new T.CylinderGeometry(4.5, 4.5, height + 30, 48, 1, true), new T.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    tower.position.y = height / 2 - 15; scene.add(tower);
+    const cap = new T.Mesh(new T.CylinderGeometry(8.4, 4.5, 2, 48), new T.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 })); cap.position.y = height - 1.1; scene.add(cap);
+    const ground = new T.Mesh(new T.CylinderGeometry(26, 20, 4, 40), new T.MeshStandardMaterial({ color: 0xb8567e })); ground.position.y = -2.6; scene.add(ground);
+    // 拍で光る輪
+    const rings = [...Array(7)].map(() => { const m = new T.Mesh(new T.TorusGeometry(4.6, 0.1, 8, 64), new T.MeshBasicMaterial({ color: 0xffd23f })); m.rotation.x = Math.PI / 2; scene.add(m); return m; });
+    for (let n = 100; n <= s.top; n += 100) {
+      const m = new T.Sprite(new T.SpriteMaterial({ map: signTexture(n === s.top ? 'ゴール' : String(n)) })); m.scale.set(3.2, 1.2, 1);
+      const p = at(n, 8.8); m.position.set(p.x, p.y + (n === s.top ? 4.5 : 3.2), p.z); scene.add(m);
+    }
+    // 遠くの浮き島と星
+    const island = new T.InstancedMesh(new T.ConeGeometry(3, 5, 7), new T.MeshStandardMaterial({ color: 0xa7507c, flatShading: true }), 90);
+    const o = new T.Object3D(); const hash = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
+    for (let i = 0; i < 90; i++) { const a = hash(i) * 6.28; const r = 32 + hash(i + 200) * 26; o.position.set(Math.cos(a) * r, i * (height / 86) - 6, Math.sin(a) * r); o.rotation.set(Math.PI, hash(i + 9) * 6, 0); o.scale.setScalar(0.6 + hash(i + 70) * 1.3); o.updateMatrix(); island.setMatrixAt(i, o.matrix); }
+    scene.add(island);
+    const sp = []; for (let i = 0; i < 900; i++) { const a = hash(i + 1000) * 6.28; const r = 90 + hash(i + 3000) * 60; sp.push(Math.cos(a) * r, height * 0.4 + hash(i + 5000) * height * 0.8, Math.sin(a) * r); }
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+    const stars = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 0.7, fog: false, transparent: true })); scene.add(stars);
+
+    // 足場
+    const pads = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.34, 1.45), new T.MeshStandardMaterial({ roughness: 0.6 }), s.top + 1); pads.frustumCulled = false; scene.add(pads);
+    let built = null; const col = new T.Color();
+    function buildPads() {
+      built = s.nodes; pads.count = s.nodes.length;
+      s.nodes.forEach((n, i) => { const p = at(n.step, R - 0.2); o.position.set(p.x, p.y - 0.17, p.z); o.rotation.set(0, n.step * ANG, 0); o.scale.setScalar(1); o.updateMatrix(); pads.setMatrixAt(i, o.matrix); pads.setColorAt(i, DIM[game.zoneOf(n.step)]); });
+      pads.instanceMatrix.needsUpdate = true;
+    }
+
+    const pal = makePal(); const spin = new T.Group(); spin.add(pal); pal.position.y = 0; scene.add(spin);
+    const shade = new T.Mesh(new T.CircleGeometry(0.6, 24), new T.MeshBasicMaterial({ color: 0x2b1230, transparent: true, opacity: 0.35 })); shade.rotation.x = -Math.PI / 2; scene.add(shade);
+    const shield = new T.Mesh(new T.SphereGeometry(1.25, 24, 16), new T.MeshBasicMaterial({ color: 0x8ff5ff, transparent: true, opacity: 0.3, depthWrite: false })); scene.add(shield);
+    const rock = new T.Mesh(new T.DodecahedronGeometry(0.9, 0), new T.MeshStandardMaterial({ color: 0x6a5a68, flatShading: true })); scene.add(rock);
+    // 破片と紙吹雪
+    const bits = [...Array(50)].map(() => { const m = new T.Mesh(new T.BoxGeometry(0.22, 0.22, 0.22), new T.MeshBasicMaterial()); m.visible = false; m.v = new T.Vector3(); m.life = 0; scene.add(m); return m; });
+    let bi = 0;
+    function burst(p, n, colors, power) {
+      for (let i = 0; i < n; i++) { const b = bits[bi++ % bits.length]; b.position.copy(p); b.v.set((Math.random() - 0.5) * power, Math.random() * power, (Math.random() - 0.5) * power); b.life = 0.9; b.visible = true; b.material.color.set(colors[i % colors.length]); }
+    }
+
+    let camStep = 0; let look = 0; let roll = 0; let shake = 0; let was = ''; let bursts = 0; let lastK = -1;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function draw(t, dt) {
+      if (built !== s.nodes) buildPads();
+      const step = game.pos(); const f = s.mode === 'hop' ? game.hop() : 0;
+      const beatPulse = Math.pow(1 - (s.beat % 1), 2);
+      // 足場の色。次の数個だけ、跳ぶ段数の色で光らせる
+      for (let i = Math.max(0, s.k - 14); i < Math.min(s.nodes.length, s.k + 40); i++) {
+        const n = s.nodes[i]; const ahead = i - s.k;
+        col.copy(DIM[game.zoneOf(n.step)]);
+        if (s.fever > 0) col.setHSL((n.step * 0.03 + t) % 1, 0.9, 0.62);
+        else if (!s.mute && ahead >= 0 && ahead < 7) col.lerp(PAD[n.n], 1 - ahead * 0.11);
+        pads.setColorAt(i, col);
+      }
+      pads.instanceColor.needsUpdate = true;
+
+      // キャラ
+      const p = at(step); const size = s.k > s.from ? s.nodes[s.k].step - s.nodes[s.from].step : 0;
+      const hopY = s.mode === 'hop' && f < 1 ? Math.sin(f * Math.PI) * (0.9 + size * 0.45) : 0;
+      if (s.mode === 'tumble') {
+        if (was !== 'tumble') { shake = 1; burst(p, 24, ['#ffffff', '#ffd23f', '#ff4f81'], 12); roll = 0; }
+        roll += dt * 15; p.y += 0.5 + Math.abs(Math.sin(s.tumble.t * 9)) * 1.1;
+      } else roll = 0;
+      spin.position.set(p.x, p.y + hopY, p.z);
+      spin.rotation.set(0, step * ANG + Math.PI * (s.mode === 'hop' ? 0.72 : 1), 0); // 少しカメラ側へ顔を向ける
+      pal.position.y = s.mode === 'tumble' ? -0.5 : 0;
+      pal.rotation.x = s.mode === 'tumble' ? -roll : hopY ? 0.15 : 0;
+      const squash = s.mode === 'hop' && (f > 0.9 || f < 0.08) ? 0.8 : hopY ? 1.1 : 1 - 0.08 * beatPulse;
+      spin.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+      pal.children.forEach((c) => { if (c.name) c.rotation.z = Math.sin(t * 20) * 0.5 * (hopY ? 1 : 0.2); });
+      shade.position.set(p.x, at(step).y + 0.03, p.z); shade.visible = s.mode === 'hop';
+      shield.visible = s.shield > 0; shield.position.set(p.x, p.y + hopY + 0.6, p.z); shield.scale.setScalar(1 + (s.shield - 1) * 0.15 + beatPulse * 0.05);
+      if (s.k !== lastK) { if (s.fever > 0) burst(p, 3, ['#ffd23f', '#4fdcc8', '#ff4f81'], 7); lastK = s.k; }
+
+      rock.visible = !!s.rock && s.rock.step > 0;
+      if (s.rock) {
+        const k = s.rock.giant ? 2.4 : 1.15; const q = at(s.rock.step, R + (s.rock.giant ? 0.6 : 0));
+        rock.scale.setScalar(k); rock.position.set(q.x, q.y + 0.9 * k + Math.abs(Math.sin(s.rock.step * 0.8)) * 0.7, q.z); rock.rotation.set(t * 7, t * 3, 0);
+      }
+      if (s.burst !== bursts) { bursts = s.burst; burst(p, 30, ['#8a7a88', '#5a4a58', '#8ff5ff'], 14); }
+      if (s.phase === 'result' && s.won && Math.random() < 0.4) burst(new T.Vector3(p.x, p.y + 4, p.z), 4, ['#ffd23f', '#4fdcc8', '#ff4f81', '#ffffff'], 9);
+      for (const b of bits) { if (!b.visible) continue; b.life -= dt; b.v.y -= 18 * dt; b.position.addScaledVector(b.v, dt); b.rotation.x += dt * 9; if (b.life <= 0) b.visible = false; }
+      was = s.mode;
+
+      // カメラ
+      camStep += (step - camStep) * Math.min(1, dt * (s.mode === 'tumble' ? 7 : 4.5));
+      camStep = Math.max(step - 1.5, Math.min(step + 1.5, camStep)); // 速く落ちても画面から出さない
+      look += ((s.rock && !s.rock.passed ? 1 : 0) - look) * Math.min(1, dt * 3);
+      shake = Math.max(0, shake - dt * 1.6);
+      const a = camStep * ANG + 0.2; const y = camStep * RISE; const far = 20.5 + look * 3 - (calm ? 0 : beatPulse * 0.25);
+      const j = calm ? 0 : shake * 0.5;
+      cam.position.set(Math.cos(a) * far + (Math.random() - 0.5) * j, y + 5 + look * 1.5 + (Math.random() - 0.5) * j, -Math.sin(a) * far);
+      cam.lookAt(0, y + 2.9 + look * 1.2, 0);
+      sun.position.set(Math.cos(a + 0.7) * 20, y + 22, -Math.sin(a + 0.7) * 20); sun.target.position.set(0, y, 0);
+
+      const z = Math.min(2.999, (camStep / s.top) * 3.2); const zi = Math.floor(z);
+      scene.background.copy(SKY[zi]).lerp(SKY[zi + 1], z - zi); if (s.mute) scene.background.lerp(new T.Color(0x3c3844), 0.75);
+      scene.fog.color.copy(scene.background); stars.material.opacity = Math.max(0, z - 1.2) / 1.5;
+      const base = Math.round(y / 4);
+      rings.forEach((m, i) => { const n = base - 3 + i; m.visible = n >= 0 && n * 4 < height; m.position.y = n * 4; m.scale.set(1, 1, s.mute ? 0.5 : 0.7 + beatPulse * 2.6); m.material.color.set(s.mute ? 0x5d5666 : n % 2 ? 0xffd23f : 0x4fdcc8); });
+      renderer.render(scene, cam);
+    }
+    return {
+      draw,
+      resize(w, h, ratio) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    };
+  };
+})();

@@ -1,5 +1,5 @@
-/* キャラの仮の見た目。3Dモデル（VRM）に替えるときは、このファイルの2つの関数だけ差し替える。
-   drawBust = 顔のアップ / drawBody = ゲームの中の全身。表情名は brain.js と共通。 */
+/* 配信者キャラの仮の見た目。3Dモデル（VRM）に替えるときは drawBust だけ差し替える。
+   表情名は brain.js と共通。 */
 (function () {
   'use strict';
   const LG = window.LiveGame;
@@ -99,11 +99,11 @@
     ctx.restore();
   }
 
-  LG.drawBust = function (ctx, x, y, size, expr, t, talking) {
+  LG.drawBust = function (ctx, x, y, size, expr, t, talking, nod) {
     ctx.save(); ctx.translate(x, y); ctx.scale(size / 300, size / 300);
     if (expr === 'shock') ctx.translate(Math.sin(t * 60) * 3, 0);
     ctx.save(); ctx.translate(-70, 210); drawTail(ctx, expr, t, 1.15); ctx.restore();
-    const bob = Math.sin(t * 2.2) * 3;
+    const bob = Math.sin(t * 2.2) * 3 + nod * 14;
     ctx.save(); ctx.translate(0, bob); drawBackHair(ctx); ctx.restore();
     path(ctx, C.dress, (c) => { c.moveTo(-122, 260); c.bezierCurveTo(-130, 150, -70, 122, 0, 122); c.bezierCurveTo(70, 122, 130, 150, 122, 260); });
     path(ctx, C.skin, (c) => { c.moveTo(-64, 126); c.quadraticCurveTo(-26, 112, -24, 60); c.lineTo(24, 60); c.quadraticCurveTo(26, 112, 64, 126); c.quadraticCurveTo(0, 176, -64, 126); });
@@ -113,42 +113,11 @@
     path(ctx, C.eye, (c) => { c.moveTo(0, 96); c.lineTo(9, 108); c.lineTo(0, 124); c.lineTo(-9, 108); });
     ctx.translate(0, bob); ctx.rotate(expr === 'smug' ? 0.05 : expr === 'cry' ? -0.06 : 0);
     drawHead(ctx, expr, t, talking);
-    ctx.restore();
-  };
-
-  // 足もとが原点。pose: stand / up / fall / fly
-  LG.drawBody = function (ctx, x, y, face, pose, expr, t) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
-    if (pose === 'fall') { ctx.translate(0, -60); ctx.rotate(t * 7); ctx.translate(0, 60); }
-    else if (pose === 'up') ctx.rotate(0.12);
-    const k = pose === 'up' ? 12 : 0;
-    const limb = (color, w, pts) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); };
-    ctx.save(); ctx.translate(-6, -52); drawTail(ctx, expr, t, 0.5); ctx.restore();
-    if (pose === 'fly') {
-      mirror(ctx, () => { const f = Math.sin(t * 18) * 14; path(ctx, '#fff2d8', (c) => { c.moveTo(4, -72); c.quadraticCurveTo(40, -120 + f, 86, -104 + f); c.quadraticCurveTo(66, -84 + f, 70, -70 + f); c.quadraticCurveTo(40, -66, 4, -62); }); });
-    }
-    ctx.save(); ctx.translate(0, -100); ctx.scale(0.27, 0.27); drawBackHair(ctx); ctx.restore();
-    limb(C.dress, 11, [[-7, -42], [-9 - k, -22], [-8 - k, -4]]);
-    limb(C.dress, 11, [[7, -42], [10 + k, -24 - k], [9, -4 - k]]);
-    path(ctx, C.dress, (c) => { c.moveTo(-10, -84); c.lineTo(10, -84); c.quadraticCurveTo(9, -66, 24, -36); c.quadraticCurveTo(0, -28, -24, -36); c.quadraticCurveTo(-9, -66, -10, -84); });
-    ctx.strokeStyle = C.trim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-23, -38); ctx.quadraticCurveTo(0, -30, 23, -38); ctx.stroke();
-    const arm = pose === 'up' || pose === 'fall' ? -104 : pose === 'fly' ? -76 : -50;
-    limb(C.skin, 7, [[-11, -80], [-23, -66 + (arm + 50) / 2], [-27, arm]]);
-    limb(C.skin, 7, [[11, -80], [23, -66 + (arm + 50) / 2], [27, arm]]);
-    ctx.translate(0, -100); ctx.scale(0.27 * face, 0.27);
-    drawHead(ctx, expr, t, false);
-    ctx.restore();
-  };
-
-  // 相棒の謎生物
-  LG.drawPal = function (ctx, x, y, size, t) {
-    ctx.save(); ctx.translate(x, y + Math.sin(t * 6) * 4); ctx.scale(size / 100, size / 100);
-    mirror(ctx, () => path(ctx, '#2a8f8a', (c) => { const f = Math.sin(t * 22) * 12; c.moveTo(34, -4); c.quadraticCurveTo(62, -40 + f, 82, -14 + f); c.quadraticCurveTo(66, 4, 36, 14); }));
-    path(ctx, '#5fd3c4', (c) => { c.moveTo(-48, 22); c.bezierCurveTo(-58, -48, -18, -44, -6, -50); c.quadraticCurveTo(-4, -70, 14, -68); c.quadraticCurveTo(4, -58, 10, -50); c.bezierCurveTo(30, -44, 58, -40, 48, 22); c.bezierCurveTo(40, 50, -40, 50, -48, 22); });
-    path(ctx, '#d9fff6', (c) => c.ellipse(0, 24, 28, 17, 0, 0, 7));
-    path(ctx, '#15303a', (c) => { c.ellipse(-18, -8, 5, 7, 0, 0, 7); });
-    path(ctx, '#15303a', (c) => { c.ellipse(18, -8, 5, 7, 0, 0, 7); });
-    ctx.strokeStyle = '#15303a'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-8, 4); ctx.quadraticCurveTo(-4, 10, 0, 4); ctx.quadraticCurveTo(4, 10, 8, 4); ctx.stroke();
+    // ヘッドセット
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#f3f0e8'; ctx.lineWidth = 13; ctx.beginPath(); ctx.arc(0, -40, 97, Math.PI + 0.1, -0.1); ctx.stroke();
+    mirror(ctx, () => { path(ctx, '#f3f0e8', (c) => c.ellipse(90, -24, 17, 32, 0, 0, 7)); path(ctx, C.eye, (c) => c.ellipse(95, -24, 8, 20, 0, 0, 7)); });
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-88, 4); ctx.quadraticCurveTo(-78, 58, -32, 62); ctx.stroke();
+    path(ctx, C.line, (c) => c.ellipse(-28, 61, 11, 8, 0, 0, 7));
     ctx.restore();
   };
 })();

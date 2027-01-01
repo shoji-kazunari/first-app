@@ -29,10 +29,12 @@
     };
   };
 
-  LG.createBrain = function ({ bus, lines, names, memory, rng = Math.random }) {
-    const c = { expr: 'smug', text: '', age: 0, hold: 0, prio: 0 };
+  // getStatus はゲームの今の状況。セリフの {step} などに使う
+  LG.createBrain = function ({ bus, lines, names, memory, voice, getStatus, rng = Math.random }) {
+    const c = { expr: 'smug', text: '', age: 99, hold: 0, prio: 0 };
     const last = {};
-    let idle = 6;
+    let idle = 7;
+    const busy = () => c.age < c.hold || (voice.speaking && c.age < 12);
 
     function pick(list) {
       let i = Math.floor(rng() * list.length);
@@ -40,35 +42,39 @@
       return (last[list[0]] = list[i]);
     }
     function say(list, expr, prio, vars) {
-      if (prio < c.prio && c.age < c.hold) return;
-      const v = Object.assign({}, names, vars);
+      if (prio <= c.prio && busy()) return;
+      const v = Object.assign({}, names, getStatus(), vars);
       c.text = pick(list).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
-      c.expr = expr; c.prio = prio; c.age = 0; c.hold = 2.2 + c.text.length * 0.06;
-      idle = c.hold + 5 + rng() * 4;
-      bus.emit('say', { text: c.text, expr }); // 音声合成をつなぐときはここを聞く
+      c.expr = expr; c.prio = prio; c.age = 0; c.hold = 0.5 + c.text.length * 0.11;
+      idle = c.hold + 2.5 + rng() * 3;
+      voice.speak(c.text, expr);
+      bus.emit('say', { text: c.text, expr });
     }
 
     const react = {
-      start: () => say(lines.start, 'smug', 2),
+      start: () => say(lines.start, 'happy', 2),
       hindered(d) {
         const m = memory.add(d.user, 'hinder');
-        const grudge = m.hinder >= 3 && d.tier < 3 && rng() < 0.6;
+        const grudge = m.hinder >= 3 && d.tier < 3 && rng() < 0.5;
         say(grudge ? lines.grudge : lines.hindered[d.tier - 1], grudge ? 'angry' : 'shock', 2 + d.tier, { user: d.user.name, count: m.hinder });
       },
       helped(d) {
         const m = memory.add(d.user, 'help');
         const list = d.tier < 3 && m.hinder > 0 && m.help === 1 ? lines.regret
           : d.tier < 3 && m.help >= 3 && rng() < 0.5 ? lines.regular : lines.helped[d.tier - 1];
-        say(list, d.tier === 2 ? 'happy' : 'blush', 2 + d.tier, { user: d.user.name });
+        say(list, d.tier === 1 ? 'blush' : 'happy', 2 + d.tier, { user: d.user.name });
       },
-      blocked(d) { memory.add(d.user, 'hinder'); say(lines.blocked, 'smug', 4, { user: d.user.name, label: d.label }); },
+      blocked: (d) => say(lines.blocked, 'smug', 6, { user: d.user.name, label: d.label }),
+      dodged: (d) => say(lines.dodged, 'happy', 6, { user: d.user.name }),
+      tumble: (d) => say(lines.tumble, 'shock', 7, { steps: d.steps }),
       fell(d) {
-        const big = d.steps >= 5;
-        say(big ? lines.fellBig : lines.fellSmall, big ? 'cry' : 'dizzy', big ? 5 : 2, { steps: d.steps });
+        const big = d.steps >= 40;
+        say(!big ? lines.fellSmall : d.user ? lines.fellBy : lines.fellBig, !big ? 'dizzy' : d.user ? 'angry' : 'cry', 8, { steps: d.steps, user: d.user && d.user.name });
       },
       slip: () => say(lines.slip, 'blush', 1),
-      checkpoint: (d) => say(lines.checkpoint, 'happy', 3, { no: d.no }),
-      nearGoal: () => say(lines.nearGoal, 'shock', 4),
+      streak: (d) => say(lines.streak, 'smug', 2, { count: d.count }),
+      checkpoint: (d) => say(lines.checkpoint, 'happy', 1, { no: d.no }),
+      nearGoal: () => say(lines.nearGoal, 'shock', 5),
       win: () => say(lines.win, 'happy', 9),
       timeup: () => say(lines.timeup, 'cry', 9),
     };
@@ -76,11 +82,11 @@
 
     c.update = function (dt) {
       c.age += dt; idle -= dt;
-      if (c.age > c.hold) { c.prio = 0; if (c.age > c.hold + 0.6) c.expr = 'smug'; }
-      if (idle <= 0) say(lines.idle, 'smug', 0);
+      if (!busy()) { c.prio = 0; if (c.age > c.hold + 0.5) c.expr = 'smug'; }
+      // 黙らない。調子がいいほど煽って、邪魔したくさせる
+      if (idle <= 0 && !busy()) say(getStatus().combo >= 30 && rng() < 0.6 ? lines.cocky : lines.idle, 'smug', 0);
     };
-    Object.defineProperty(c, 'talking', { get: () => c.text !== '' && c.age < Math.min(c.hold, c.text.length * 0.09) });
-    Object.defineProperty(c, 'visible', { get: () => c.text !== '' && c.age < c.hold });
+    Object.defineProperty(c, 'talking', { get: () => (voice.on ? voice.speaking : c.age < c.hold - 0.4) });
     return c;
   };
 })();
