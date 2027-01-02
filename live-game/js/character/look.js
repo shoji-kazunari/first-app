@@ -51,11 +51,12 @@ void main(){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform2f(u.view, W, H); gl.uniform2f(u.pivot, ...PIVOT);
 
-    let parts = null; const img = new Image();
+    let parts = null; let anchor = [0, 0]; // anchor: 全部の口に共通の基準点
+    const img = new Image();
     Promise.all([fetch('assets/bust/parts.json').then((r) => r.json()), new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = 'assets/bust/parts.webp'; })]).then(([j]) => {
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
-      gl.uniform2f(u.sheet, ...j.size); parts = j.parts;
+      gl.uniform2f(u.sheet, ...j.size); anchor = j.mouth; parts = j.parts;
     }).catch((e) => console.error('キャラの絵を読み込めませんでした', e));
 
     // ばね。目標へ、少し行きすぎながら追いつく
@@ -111,7 +112,7 @@ void main(){
       else if (expr === 'cry') { mouth = 'sob'; my = 0.7 + m * 0.6; }
       else if (expr === 'angry') { mouth = m > 0.4 ? 'scream' : 'grit'; my = mouth === 'grit' ? 1 + m * 0.3 : 0.7; }
       else if (expr === 'happy' && mouth !== 'mouth3') mouth = 'mouth2';
-      const ma = parts[mouth].at; part(mouth, 0.46, { eye: [ma[0] + ma[2] / 2, 600, 1, my] });
+      part(mouth, 0.36, { eye: [...anchor, 1, my] }); // 奥行きは顔と同じ。違えると、顔を向けたときに口だけずれる
       // 体は首ほど動かさない
       gl.uniform4f(u.head, tilt * 0.14, 0, y * 0.28 + breath + o.tap * 3, 1);
       const still = (name) => { const p = parts[name]; gl.uniform2f(u.slant, 0, 0); gl.uniform4f(u.at, ...p.at); gl.uniform4f(u.src, ...p.src); gl.uniform3f(u.turn, yaw * 0.15, 0, 0); gl.uniform4f(u.eye, 0, 0, 1, 1); gl.uniform4f(u.hair, 0, 0, 0, 0); gl.uniform4f(u.hair2, 0, 0, 0, 0); gl.uniform1f(u.alpha, 1); gl.uniform3f(u.look, 0, 0, 0); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };

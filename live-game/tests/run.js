@@ -113,6 +113,12 @@ const tests = {
     m.clear(); assert.equal(LG.createMemory(a.storage).top('hinder', 3).length, 0);
   },
 };
+tests['口はどの形でも、同じ枠と同じ中心に置く'] = () => {
+  const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/bust/parts.json'), 'utf8'));
+  for (const n of ['mouth0', 'mouth1', 'mouth2', 'mouth3', 'scream', 'sob', 'grit']) {
+    const at = j.parts[n].at; assert.deepStrictEqual(at, j.parts.mouth0.at, n); assert.ok(Math.abs(at[0] + at[2] / 2 - j.mouth[0]) < 0.1, n);
+  }
+};
 let bad = 0;
 for (const [name, fn] of Object.entries(tests)) {
   try { fn(); console.log('OK  ' + name); } catch (e) { bad++; console.log('NG  ' + name + '\n    ' + e.stack); }

@@ -141,6 +141,16 @@ mouth('sob', (508, 616), (568, 612), (537, 584), (539, 626), fangs=())
 p = Pen((470, 560, 604, 690)); sh = [(498, 618), (510, 597), (538, 592), (566, 592), (580, 609), (560, 616), (538, 617), (516, 620)]; p.fill(sh, (255, 252, 250, 255)); z = np.array(sh + sh[:1], float)   # 食いしばり
 for a, b in zip(z[:-1], z[1:]): p.line(curve(a, (a + b) / 2, b, 60), 2.6, 2.8, RED)
 p.line(curve((503, 609), (539, 603), (575, 602)), 1, 1.6, RED); [p.line(curve(a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b, 50), 1, 1.3, (170, 90, 100, 255)) for a, b in (((520, 596), (522, 618)), ((538, 593), (539, 617)), ((556, 593), (556, 616)))]; p.done('grit')
+# 口の位置合わせ。鼻と顎を結ぶ中心軸の上に共通のアンカーを置き、どの口も同じ大きさの枠の中央に描き直す。
+# 中心は余白ではなく、見えている部分の左右の端で決める（ドヤ顔の片上がりの形はそのまま）
+NOSE, CHIN, MOUTH_Y = (523.5, 552), (533, 715), 602
+AX = NOSE[0] + (CHIN[0] - NOSE[0]) * (MOUTH_Y - NOSE[1]) / (CHIN[1] - NOSE[1]); MW, MH, MT = 124, 100, 568   # 枠の幅・高さ・上端
+MOUTHS = ('mouth0', 'mouth1', 'mouth2', 'mouth3', 'scream', 'sob', 'grit')
+for n in MOUTHS:
+    im, (x0, y0, w, h) = made[n]; xs = np.where((np.array(im)[..., 3] > 90).any(0))[0]; mid_x = (xs[0] + xs[-1] + 1) / 2
+    f = np.array(im).astype('float32'); f[..., :3] *= f[..., 3:] / 255
+    f = cv2.warpAffine(f, np.float32([[1, 0, MW / 2 - mid_x], [0, 1, y0 - MT]]), (MW, MH), flags=cv2.INTER_LINEAR); al = f[..., 3:]; f[..., :3] = np.where(al > .5, f[..., :3] * 255 / np.maximum(al, .5), 0)
+    made[n] = (img(f), (AX - MW / 2, MT, MW, MH))
 def soft(w, h, fn, blur): im = Image.new('RGBA', (w * 4, h * 4)); fn(ImageDraw.Draw(im)); return resize(im.filter(ImageFilter.GaussianBlur(blur * 4)), (w, h))
 made['tear'] = (soft(30, 90, lambda g: (g.polygon([(40, 12), (84, 12), (92, 280), (28, 280)], fill=(150, 215, 255, 215)), g.ellipse((20, 236, 100, 340), fill=(150, 215, 255, 225)), g.line([(52, 30), (48, 290)], fill=(255, 255, 255, 240), width=12)), .7), (0, 0, 30, 90))
 ba = np.hypot(*np.meshgrid(np.linspace(-1, 1, 110), np.linspace(-1, 1, 56))); made['blush'] = (img(rgba(np.full((56, 110, 3), (255., 70, 100)), np.clip(1 - ba, 0, 1) ** 1.3 * .7)), (0, 0, 110, 56))
@@ -158,7 +168,7 @@ for n in sorted(tiles, key=lambda n: -tiles[n].height):
     if x + t.width + 2 > W: x = 2; y += row + 3; row = 0
     pos[n] = (x, y); x += t.width + 3; row = max(row, t.height)
 H = 1 << int(np.ceil(np.log2(y + row + 2))); sheet = Image.new('RGBA', (W, H)); [sheet.paste(t, pos[n]) for n, t in tiles.items()]
-sheet.save('assets/bust/parts.webp', quality=94, alpha_quality=100); json.dump({'size': [W, H], 'parts': {n: {'src': [*pos[n], *tiles[n].size], 'at': [round(float(v), 1) for v in made[n][1]]} for n in tiles}}, open('assets/bust/parts.json', 'w'), separators=(',', ':'))
+sheet.save('assets/bust/parts.webp', quality=94, alpha_quality=100); json.dump({'size': [W, H], 'mouth': [round(AX, 1), MOUTH_Y], 'parts': {n: {'src': [*pos[n], *tiles[n].size], 'at': [round(float(v), 1) for v in made[n][1]]} for n in tiles}}, open('assets/bust/parts.json', 'w'), separators=(',', ':'))
 if os.environ.get('DEMO'):  # 左: 元の絵 / 右: 組み立て直したもの
     for s_ in 'LR':  # 実行時と同じく、瞳を白目の形で切る
         im, r = made['iris' + s_]; al = np.array(im); al[..., 3] = al[..., 3] * np.clip(opening[s_][r[1]:r[1] + r[3], r[0]:r[0] + r[2]] * 1, 0, 1); made['iris' + s_] = (Image.fromarray(al), r)
