@@ -51,8 +51,9 @@
       b.stroke();
     }
 
-    // 流れてくる印。白い丸の中に □ ○ △
+    // 流れてくる印。白い丸の中に □ ○ △。どれでもいいときは、印なしの金色の丸
     function mark(n, x, y) {
+      if (!n) { b.fillStyle = '#ffd23f'; b.beginPath(); b.arc(x, y, 28, 0, 7); b.fill(); text('★', x, y + 12, 32, '#fff', 'center', 0, 4); return; }
       b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, 28, 0, 7); b.fill();
       b.strokeStyle = LG.MARKS[n].color; b.lineWidth = 7; b.lineJoin = 'round'; b.beginPath(); LG.MARKS[n].path(b, x, y, 14); b.stroke();
     }
@@ -64,16 +65,12 @@
       // 音符の流れるレーン。丸が左の輪に重なったら押す
       box(20, 18, W - 40, 88, 44, 'rgba(43,18,48,.82)');
       const hx = 92; const y = 62;
-      if (s.manual && (s.fever > 0 || s.landing)) text('自動でのぼり中！ 押さなくてOK', W / 2, 74, 32, '#6ff0dc', 'center');
-      else if (s.blind) text('？ ？ ？ ？ ？', W / 2, 76, 36, '#c9a8e8', 'center');
+      if (s.blind) text('？ ？ ？ ？ ？', W / 2, 76, 36, '#c9a8e8', 'center');
       else if (s.mute) text('♪ 音が消えた！', W / 2, 76, 36, '#ff8fa8', 'center');
       else {
-        let beat = s.T;
-        for (let i = s.k; i < Math.min(s.nodes.length - 1, s.k + 14) && playing; i++) {
-          const x = hx + (beat - s.beat) * 128; if (x > W - 52) break;
-          const n = s.nodes[i];
-          if (x > 46 && !(i === s.k && s.pressed)) mark(n.n, x, y);
-          beat += s.fever > 0 ? game.pace() : n.len;
+        if (playing) for (const a of game.ahead(14)) {
+          const x = hx + (a.beat - s.beat) * 128; if (x > W - 52) break;
+          if (x > 46 && !(a.k === s.k && s.pressed)) mark(a.n, x, y);
         }
         const flash = s.judge !== 'miss' && s.judgeAge < 0.12;
         b.lineWidth = 7; b.strokeStyle = flash ? '#6dff9c' : '#fff'; b.beginPath(); b.arc(hx, y, flash ? 38 : 33, 0, 7); b.stroke();
@@ -93,11 +90,12 @@
         rank.forEach((m, i) => { text(m.name, W - 222, y0 + 32 + i * 31, 19, i ? '#fff' : '#ffe27a', 'left', 104, 0); text(`${m.steps}段`, W - 36, y0 + 32 + i * 31, 19, '#fff', 'right', 82, 0); });
       });
       // いま落ちたら何段か。コンボが続くほど大きく、赤くなる
-      if (playing && s.mode === 'hop' && s.beat > s.ready) { const hot = Math.min(1, st.combo / 120); text(`${st.combo} コンボ`, 30, 232, 30, '#ffd23f'); text(`いま落ちたら 約−${st.danger}段`, 30, 282, 24 + Math.round(hot * 4) * 2, hot > 0.3 ? '#ff7f9c' : '#fff'); }
+      if (playing && s.mode === 'hop' && s.beat > s.ready && !(s.fever > 0)) { const hot = Math.min(1, st.combo / 120); text(`${st.combo} コンボ`, 30, 232, 30, '#ffd23f'); text(`いま落ちたら 約−${st.danger}段`, 30, 282, 24 + Math.round(hot * 4) * 2, hot > 0.3 ? '#ff7f9c' : '#fff'); }
       if (s.fever > 0 && s.feverBy.kind === 'dash') text('ダッシュ！', W / 2, 470, 50, '#6ff0dc', 'center');
       else if (s.fever > 0) text('フィーバー！', W / 2, 470, 62, `hsl(${(Math.floor(t * 8) % 12) * 30} 100% 70%)`, 'center');
       else if (playing && s.beat < s.ready) { const n = Math.ceil(s.ready - s.beat); if (n <= 3 || s.mode === 'hop') text(n <= 3 ? n : 'よーい', W / 2, 460, n <= 3 ? 110 : 60, '#fff', 'center'); }
       if (loss && (loss.age += dt) < 2.6) text(`−${loss.steps}段`, W / 2, 470, 60 + Math.min(60, loss.steps * 0.35), '#ff4f6f', 'center', 560);
+      if (s.fever > 0 && s.manual) text('どのボタンでもOK・落ちない！', W / 2, 760, 34, '#fff', 'center');
       if (gain && (gain.age += dt) < 1.8) text(`＋${gain.steps}段`, W / 2, s.fever > 0 || s.beat < s.ready ? 540 : 470, 56 + Math.min(60, gain.steps * 0.25), '#5ff5d8', 'center', 560);
       if (s.quake) { if (Math.sin(t * 22) > -0.4) text('塔が崩れる！', W / 2, 480, 72, '#ff4f6f', 'center', 600); }
       else if (s.rush && !(toast.age < 3)) text('暴走中！', W / 2, 480, 60, '#ff8a5c', 'center');

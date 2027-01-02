@@ -17,7 +17,7 @@
   const PAD = LG.MARKS.map((m) => new T.Color(m ? m.color : 0xffffff));
   const DIM = [0x9a6a8a, 0xb5688f, 0x6f5bb5, 0x4b62b8].map((c) => new T.Color(c));
 
-  const GREY = new T.Color(0x3c3844); const RED = new T.Color(0xb3122e);
+  const GOLD = new T.Color(0xffd23f); const GREY = new T.Color(0x3c3844); const RED = new T.Color(0xb3122e);
 
   function wallTexture() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d');
@@ -128,19 +128,19 @@
       const step = game.pos(); const f = s.mode === 'hop' ? game.hop() : 0;
       const beatPulse = Math.pow(1 - (s.beat % 1), 2);
       // 足場の色。次の数個だけ、跳ぶ段数の色で光らせる。変わったときに、その周りだけ塗り直す
-      const look2 = s.k + (s.blind ? 'b' : s.mute ? 'm' : s.fever > 0 ? 'f' : '');
+      const look2 = s.k + (s.blind ? 'b' : s.mute ? 'm' : '') + 'f' + s.fever;
       if (look2 !== painted) {
-        painted = look2; const from = Math.max(0, s.k - 10); const to = Math.min(s.nodes.length, s.k + 26); const pc = pads.instanceColor; pc.clearUpdateRanges();
+        painted = look2; const soon = s.mute || s.blind ? [] : game.ahead(9); const from = Math.max(0, s.k - 10); const to = Math.min(s.nodes.length, s.k + 36); const pc = pads.instanceColor; pc.clearUpdateRanges();
         for (const [a, b2, lit] of [[range[0], range[1], false], [from, to, true]]) {
           for (let i = a; i < b2; i++) {
-            const n = s.nodes[i]; if (!n) break; const ahead = i - s.k; col.copy(DIM[game.zoneOf(n.step)]);
-            if (lit && s.fever > 0) col.setHSL((n.step * 0.03 + t) % 1, 0.9, 0.62); else if (lit && !s.mute && !s.blind && ahead >= 0 && ahead < 7) col.lerp(PAD[n.n], 1 - ahead * 0.11);
+            const n = s.nodes[i]; if (!n) break; const ahead = soon.findIndex((x) => x.k === i); col.copy(DIM[game.zoneOf(n.step)]);
+            if (lit && ahead >= 0) { if (soon[ahead].n) col.lerp(PAD[n.n], 1 - ahead * 0.09); else col.copy(GOLD); }
             pads.setColorAt(i, col);
           }
           if (b2 > a) pc.addUpdateRange(a * 3, (b2 - a) * 3);
         }
         marks.forEach((m, i) => { // 次の7つの足場に、押す印を描く
-          const n = s.nodes[s.k + i]; m.visible = !!n && n.n > 0 && !s.mute && !s.blind && !(s.fever > 0); if (!m.visible) return;
+          const n = soon[i] && s.nodes[soon[i].k]; m.visible = !!n && soon[i].n > 0; if (!m.visible) return;
           const q = at(n.step, R - 0.1); m.material = signs[n.n]; m.position.set(q.x, q.y + 0.02, q.z); m.rotation.set(-Math.PI / 2, n.step * ANG + Math.PI / 2, 0);
         });
         range[0] = from; range[1] = to; pc.needsUpdate = true;
@@ -154,7 +154,7 @@
         ang = (move.from + Math.sign(d) * size * k) * ANG; if (Math.abs(d) >= 26) out = R + Math.min(1, Math.sin(k * Math.PI) * 3) * 1.1;
       }
       const p = at(step, out, ang); const size = s.k > s.from ? s.nodes[s.k].step - s.nodes[s.from].step : 0;
-      const hopY = s.mode === 'hop' && f < 1 ? Math.sin(f * Math.PI) * (0.9 + size * 0.45) : 0;
+      const hopY = s.mode === 'hop' && f < 1 ? Math.sin(f * Math.PI) * (0.9 + Math.min(3.5, size) * 0.45) : 0;
       if (s.mode === 'tumble') {
         if (was !== 'tumble') { shake = 1; burst(p, 24, ['#ffffff', '#ffd23f', '#ff4f81'], 12); roll = 0; }
         roll += dt * 15; p.y += 0.5 + Math.abs(Math.sin(s.tumble.t * 9)) * 1.1;

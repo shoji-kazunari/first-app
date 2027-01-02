@@ -36,6 +36,8 @@ const tests = {
       const { nodes, top } = setup(n).game.state;
       nodes.forEach((d, i) => { if (i < nodes.length - 1) { assert(d.n >= 1 && d.n <= 3); assert.equal(d.step + d.n, nodes[i + 1].step); } });
       assert.equal(nodes[nodes.length - 1].step, top);
+      const a = setup(n); a.step(20); for (const v of [100, 500, 2000, 5000]) a.director.receive(gift('help', v)); a.step(60); const m = a.game.state.nodes;
+      m.forEach((d, i) => { if (i < m.length - 1) { assert(d.n >= 1 && d.n <= 3); assert.equal(d.step + d.n, m[i + 1].step); } });
     }
   },
   '邪魔なしなら登り切る'() {
@@ -98,14 +100,20 @@ const tests = {
   },
   'フィーバーのあと、拍に合わせて戻る'() {
     const a = setup(4); a.game.setSkill(0); a.step(20); a.director.receive(gift('help', 2000)); until(a, () => a.game.state.fever > 0); until(a, () => a.game.state.fever === 0);
-    until(a, () => !a.game.state.landing); assert.equal(a.game.state.T % 4, 0); a.step(4); assert(!has(a, 'tumble'));
+    assert.equal(a.game.state.T % 4, 0); a.step(4); assert(!has(a, 'tumble'));
   },
-  '人が遊ぶ: ダッシュとフィーバーは押さなくても、連打しても登り、3拍以上の間をおいて操作が戻る'() {
-    for (const v of [100, 2000]) for (const mash of [false, true]) {
-      const a = setup(4); a.game.setManual(true); const s = a.game.state; a.step(0.5); a.director.receive(gift('help', v)); until(a, () => s.fever > 0);
-      const from = a.game.pos(); let t = 0; while (s.fever > 0 || s.landing) { if (mash) a.game.press(1 + (t % 3)); a.step(1 / 60); assert(++t < 3600); }
-      assert(!has(a, 'tumble') && !has(a, 'slip') && a.game.pos() > from + 15); assert(s.T - s.beat >= 2.9, '間 ' + (s.T - s.beat));
-      const hit = () => { if (s.beat >= s.T && !s.pressed) a.game.press(s.nodes[s.k].n); }; a.step(5, hit); assert(!has(a, 'tumble') && !has(a, 'slip'));
+  '人が遊ぶ: ダッシュとフィーバーは、曲の速さも拍も変えず、どう押しても落ちず、途切れず元へ戻る'() {
+    for (const v of [100, 2000]) for (const how of ['放置', '連打', '拍どおり']) for (let n = 1; n <= 8; n++) {
+      const a = setup(n); a.game.setManual(true); a.game.setSkill(0); const s = a.game.state; const hit = () => { if (s.beat >= s.T && !s.pressed) a.game.press(s.nodes[s.k].n); };
+      a.step(12 + n * 0.37, hit); a.director.receive(gift('help', v)); let wait = 0; while (!(s.fever > 0)) { a.step(1 / 60, hit); assert(++wait < 1200); }
+      const from = a.game.pos(); const combo = s.combo; const bpm = s.bpm; let t = 0; let T = s.T;
+      while (s.fever > 0) {
+        if (how === '連打') a.game.press(1 + (t % 3)); a.step(1 / 60, how === '拍どおり' ? hit : null); assert(++t < 3600);
+        if (s.T !== T) { assert(s.T - T <= 1 && s.T % 1 === 0, '拍が飛んだ'); T = s.T; } assert(s.bpm <= bpm + 6);
+      }
+      assert(s.combo > combo && a.game.pos() > from + 15); assert(s.nodes[s.k].head && s.T % 4 === 0 && s.ready < s.beat);
+      let b = 0; for (let i = s.k; b < 8 && i < s.nodes.length - 1; i++) { assert(s.nodes[i].len === 1, '直後に連打'); b++; }
+      a.step(8, hit); assert(!has(a, 'tumble') && !has(a, 'slip'), how);
     }
   },
   '人が遊ぶ: 押さないと落ち、拍どおりなら続き、段数違いは落ちる'() {
