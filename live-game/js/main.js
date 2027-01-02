@@ -27,10 +27,10 @@
   document.querySelectorAll('[data-name]').forEach((el) => { el.textContent = fill(el.dataset.name); });
   for (const v of source.viewers) $('viewer').add(new Option(v + 'さん', v));
   for (const side of ['hinder', 'help']) {
-    for (const tier of [1, 2, 3]) {
+    for (const tier of [1, 2, 3, 4, 5, 6]) {
       const fx = game.effects[side][tier];
       const b = document.createElement('button'); const name = document.createElement('b'); const hint = document.createElement('span');
-      name.textContent = fx.label; hint.textContent = fx.hint;
+      name.textContent = `${tier} ${fx.label}`; hint.textContent = fx.hint;
       b.append(name, hint); b.type = 'button'; b.className = side; b.id = `gift-${side}-${tier}`;
       b.addEventListener('click', () => source.gift($('viewer').value, side, tier));
       $(side).append(b);

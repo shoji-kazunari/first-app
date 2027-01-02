@@ -3,7 +3,7 @@
   'use strict';
   const LG = window.LiveGame;
   const VIEWERS = ['みかん', 'たろう', 'ゆず茶', 'くろねこ', '深夜のパン', 'sora'];
-  const VALUES = { 1: 10, 2: 300, 3: 3000 };
+  const VALUES = { 1: 100, 2: 500, 3: 1000, 4: 2000, 5: 5000, 6: 10000 };
 
   LG.sources.test = function (send) {
     let auto = false;
@@ -18,9 +18,9 @@
       update(dt) {
         if (!auto || (timer -= dt) > 0) return;
         timer = 3 + Math.random() * 5;
-        const r = Math.random();
+        let r = Math.random() * 100; let tier = 1; for (const w of [34, 24, 18, 12, 8]) { if (r < w) break; r -= w; tier++; } // 安いほどよく来る
         gift(VIEWERS[Math.floor(Math.random() * VIEWERS.length)],
-          Math.random() < 0.52 ? 'hinder' : 'help', r < 0.6 ? 1 : r < 0.9 ? 2 : 3);
+          Math.random() < 0.52 ? 'hinder' : 'help', tier);
       },
     };
   };

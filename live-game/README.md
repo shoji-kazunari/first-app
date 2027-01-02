@@ -27,6 +27,9 @@
   塔専用なので、2本目を作るときにゲームごとに選べるようにする
 - **キャラの絵を替える**: `art/` を差し替え、`tools/build-bust.py` の位置を測り直して実行する
 - **Live2Dや3Dにする**: `look.js` の `createBust` を同じ形で作り直す
+- **妨害と応援**: それぞれ6段階（`spiral.js` の `effects`、強さは `config.js` の `power`、金額の境目は `director.tiers`）。
+  配信は数秒遅れて届くため、「この妨害にはこの応援」「何秒以内に」という仕掛けは作らない。互いに打ち消さない。
+  妨害の1・2・4段階は耐えることもある賭け、ほかは必ず動く。強さを変えたら `tests/run.js` の登頂率を見る
 - **セリフを変える**: `lines.js` を直し、VOICEVOX を起動して `node live-game/tools/build-voice.js`
 
 ## 声のクレジット（必須）

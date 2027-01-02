@@ -1,5 +1,5 @@
 /* 配信の司令塔。受け取ったギフトを共通の形にそろえ、順番待ちと間隔を管理してゲームへ渡す。
-   ゲームへ渡る形: { platform, userId, name, side: 'hinder' | 'help', tier: 1 | 2 | 3 } */
+   ゲームへ渡る形: { platform, userId, name, side: 'hinder' | 'help', tier: 1〜6 } */
 (function () {
   'use strict';
   const LG = window.LiveGame;
@@ -42,7 +42,7 @@
       const game = getGame();
       if (!queue.length) return;
       // 届いた順。ただし間隔待ち・停止中の側は飛ばす（捨てずに残す）
-      const i = queue.findIndex((g) => wait[g.side] === 0 && game.canAccept(g.side) && !(g.side === 'hinder' && settings.hinderPaused));
+      const i = queue.findIndex((g) => wait[g.side] === 0 && game.canAccept(g.side, g.tier) && !(g.side === 'hinder' && settings.hinderPaused));
       if (i < 0) return;
       const gift = queue.splice(i, 1)[0];
       wait[gift.side] = gift.side === 'hinder' ? settings.hinderGap : settings.helpGap;

@@ -57,27 +57,26 @@
       start: () => say('start', 'happy', 2),
       hindered(d) {
         const m = memory.add(d.user, 'hinder');
-        const grudge = m.hinder >= 3 && d.tier < 3 && rng() < 0.4;
-        say(grudge ? 'grudge' : 'hindered' + d.tier, grudge ? 'angry' : 'shock', 2 + d.tier, { user: d.user.name });
+        const grudge = m.hinder >= 3 && d.tier <= 3 && rng() < 0.4;
+        say(grudge ? 'grudge' : lines[d.cue] ? d.cue : 'hindered' + d.tier, grudge ? 'angry' : 'shock', 2 + d.tier, { user: d.user.name });
       },
       helped(d) {
         const m = memory.add(d.user, 'help');
-        const key = d.tier < 3 && m.hinder > 0 && m.help === 1 ? 'regret' : d.tier < 3 && m.help >= 3 && rng() < 0.5 ? 'regular' : 'helped' + d.tier;
-        say(key, d.tier === 1 ? 'blush' : 'happy', 2 + d.tier, { user: d.user.name });
+        const key = d.tier <= 3 && m.hinder > 0 && m.help === 1 ? 'regret' : d.tier <= 3 && m.help >= 3 && rng() < 0.4 ? 'regular' : 'helped' + d.tier;
+        say(key, key === 'regret' ? 'smug' : d.tier === 5 ? 'shock' : d.tier === 6 || key === 'regular' ? 'blush' : 'happy', 2 + d.tier, { user: d.user.name });
       },
-      blocked: (d) => say('blocked', 'smug', 6, { user: d.user.name }),
-      dodged: (d) => say('dodged', 'happy', 6, { user: d.user.name }),
-      tumble: (d) => say('tumble', 'shock', 7, { steps: d.steps }),
+      endured: (d) => say('endured', 'smug', 5, { user: d.user.name }),
+      tumble: (d) => say('tumble', 'shock', 9, { steps: d.steps }),
       fell(d) {
         const big = d.steps >= 40;
-        say(!big ? 'fellSmall' : d.user ? 'fellBy' : 'fellBig', !big ? 'dizzy' : d.user ? 'angry' : 'cry', 8, { steps: d.steps, user: d.user && d.user.name });
+        say(!big ? 'fellSmall' : d.user ? 'fellBy' : 'fellBig', !big ? 'dizzy' : d.user ? 'angry' : 'cry', 10, { steps: d.steps, user: d.user && d.user.name });
       },
       slip: () => say('slip', 'blush', 1),
       streak: (d) => say('streak', 'smug', 2, { count: d.count }),
       checkpoint: (d) => say('checkpoint', 'happy', 1, { no: d.no }),
       nearGoal: () => say('nearGoal', 'shock', 5),
-      win: () => say('win', 'happy', 9),
-      timeup: () => say('timeup', 'cry', 9),
+      win: () => say('win', 'happy', 11),
+      timeup: () => say('timeup', 'cry', 11),
     };
     bus.on('game', (e) => { if (react[e.type]) react[e.type](e); });
 

@@ -1,5 +1,6 @@
 /* キャラの声を録音する。VOICEVOX（http://localhost:50021）を起動してから:
-     node tools/build-voice.js
+     node tools/build-voice.js          （新しいセリフだけ録り、録音済みのものは使い回す）
+     node tools/build-voice.js --all    （話し方や話者を変えたとき。全部録り直す）
    全セリフを assets/voice/voice.mp3 の1本にまとめ、どこに何があるかを voice.json に書く。
    話者を変えたら、index.html のクレジットも必ず直すこと。 */
 'use strict';
@@ -23,8 +24,11 @@ const post = (url, body) => new Promise((ok, ng) => {
     for (const [, k] of line.matchAll(/\{(\w+)\}/g)) if (!(k in LG.config.names)) list = list.flatMap((v) => (k === 'user' ? names : LG.spoken[k]).map((x) => ({ ...v, [k]: x })));
     for (const v of list) jobs.set(LG.fillLine(line, v), { style: STYLES[LG.lineStyles[key]], read: LG.fillLine(line, { ...v, user: READ[v.user] || v.user }) });
   }
+  const out = path.join(root, 'assets/voice'); let old = {}; let oldData = null;
+  if (!process.argv.includes('--all') && fs.existsSync(path.join(out, 'voice.json'))) { old = JSON.parse(fs.readFileSync(path.join(out, 'voice.json'), 'utf8')); oldData = fs.readFileSync(path.join(out, 'voice.mp3')); }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-')); const index = {}; const parts = []; let at = 0; let n = 0;
   for (const [text, { style, read }] of jobs) {
+    if (old[text]) { const b = oldData.subarray(old[text][0], old[text][0] + old[text][1]); index[text] = [at, b.length]; at += b.length; parts.push(b); n++; continue; }
     const [id, speed, pitch, inton] = style;
     const q = JSON.parse(await post(`/audio_query?speaker=${id}&text=${encodeURIComponent(read)}`, ''));
     Object.assign(q, { speedScale: speed, pitchScale: pitch, intonationScale: inton, volumeScale: 1.25, prePhonemeLength: 0.02, postPhonemeLength: 0.06, pauseLengthScale: 0.55 });
@@ -33,7 +37,7 @@ const post = (url, body) => new Promise((ok, ng) => {
     const b = fs.readFileSync(mp3); index[text] = [at, b.length]; at += b.length; parts.push(b);
     if (++n % 50 === 0) console.log(n + '/' + jobs.size);
   }
-  const out = path.join(root, 'assets/voice'); fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'voice.mp3'), Buffer.concat(parts));
   fs.writeFileSync(path.join(out, 'voice.json'), '{\n' + Object.entries(index).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '\n}\n');
   fs.rmSync(dir, { recursive: true });

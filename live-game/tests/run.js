@@ -55,7 +55,7 @@ const tests = {
       for (let n = 1; n <= 10; n++) {
         const a = setup(n);
         a.step(1800, (i) => {
-          if (i % (gapSec * 60) === 0) a.director.receive(gift(a.rng() < 0.55 ? 'hinder' : 'help', [10, 10, 300, 3000][Math.floor(a.rng() * 4)], 'v' + Math.floor(a.rng() * 5)));
+          if (i % (gapSec * 60) === 0) a.director.receive(gift(a.rng() < 0.55 ? 'hinder' : 'help', [100, 100, 500, 1000, 2000, 5000, 10000][Math.floor(a.rng() * 7)], 'v' + Math.floor(a.rng() * 5)));
           const p = a.game.pos(); assert(p >= 0 && p <= 1000, 'pos ' + p);
         });
         assert(!/[{}]|undefined|NaN/.test(a.brain.text), a.brain.text);
@@ -70,19 +70,34 @@ const tests = {
   'コンボが続くほど、落ちる段数が増える'() {
     const a = setup(3); a.game.setSkill(0); const d0 = a.game.danger(); a.step(60); assert(a.game.danger() > d0 + 30);
   },
-  '巨大岩は必ず当たり、バリアなら防ぐ'() {
-    const a = setup(3); a.game.setSkill(0); a.step(70);
-    a.director.receive(gift('hinder', 3000)); until(a, () => has(a, 'fell'));
-    assert(a.events.find((e) => e.type === 'fell').steps >= 60);
-    a.director.receive(gift('help', 300)); a.step(6); assert.equal(a.game.state.shield, 1);
-    a.director.receive(gift('hinder', 3000)); until(a, () => has(a, 'blocked')); assert.equal(a.game.state.shield, 0);
+  '6段階: 応援はどれも上がり、確実な妨害は表示どおり落とし、強いほど大きい'() {
+    const V = [100, 500, 1000, 2000, 5000, 10000]; const med = { help: [], hinder: [] };
+    for (const side of ['help', 'hinder']) V.forEach((v, t) => {
+      const got = [];
+      for (let n = 1; n <= 20; n++) {
+        const a = setup(n); a.game.setSkill(0); a.step(70); if (side === 'hinder') { a.director.receive(gift('help', 10000)); a.step(12); }
+        const n0 = a.events.length; a.director.receive(gift(side, v)); const seen = () => a.events.slice(n0).find((e) => e.type === (side === 'help' ? 'raised' : 'fell') || e.type === 'endured');
+        until(a, seen); got.push(seen().type === 'endured' ? 0 : seen().steps);
+      }
+      got.sort((x, y) => x - y); med[side].push(got.reduce((x, y) => x + y) / 20);
+      if (side === 'help' || [2, 4, 5].includes(t)) assert(got[0] > 0, side + (t + 1));
+    });
+    console.log('   平均の段数  応援 ' + med.help.map(Math.round).join(' / ') + '  妨害 ' + med.hinder.map(Math.round).join(' / '));
+    for (const k of ['help', 'hinder']) for (let i = 1; i < 6; i++) assert(med[k][i] > med[k][i - 1], k + (i + 1) + 'が下の段階より弱い');
   },
-  '音消しは手拍子で戻り、フィーバーは進む'() {
-    const a = setup(4); a.game.setSkill(0); a.step(20);
-    a.director.receive(gift('hinder', 10)); until(a, () => a.game.state.mute);
-    a.director.receive(gift('help', 10)); a.step(0.1); assert(!a.game.state.mute);
-    const b = a.game.pos(); a.director.receive(gift('help', 3000)); until(a, () => a.game.state.fever > 0); until(a, () => a.game.state.fever === 0);
-    console.log('   フィーバー +' + Math.round(a.game.pos() - b) + '段'); assert(a.game.pos() > b + 60);
+  '応援と妨害は打ち消し合わない: 岩が来ていても飛べるし、飛んでも岩は当たる'() {
+    for (const v of [500, 1000, 5000]) {
+      const a = setup(3); a.game.setSkill(0); a.step(40); a.director.receive(gift('hinder', 1000)); until(a, () => a.game.state.rock);
+      a.director.receive(gift('help', v)); until(a, () => has(a, 'raised')); until(a, () => has(a, 'fell'));
+    }
+    const a = setup(4); a.step(20); a.director.receive(gift('hinder', 100)); until(a, () => a.game.state.mute); a.director.receive(gift('help', 500)); until(a, () => a.game.state.mode === 'fly', 2); assert(a.game.state.mute);
+  },
+  'どの組み合わせで重なっても、投げた分は必ず全部使われる'() {
+    const a = setup(8); a.game.setSkill(0); a.step(20); for (const v of [100, 500, 1000, 2000, 5000, 10000]) for (const side of ['help', 'hinder']) a.director.receive(gift(side, v));
+    a.step(150); assert.equal(a.director.pending(), 0); assert.equal(a.events.filter((e) => e.type === 'helped').length, 6); assert.equal(a.events.filter((e) => e.type === 'hindered').length, 6);
+  },
+  'フィーバーのあと、拍に合わせて戻る'() {
+    const a = setup(4); a.game.setSkill(0); a.step(20); a.director.receive(gift('help', 2000)); until(a, () => a.game.state.fever > 0); until(a, () => a.game.state.fever === 0);
     assert.equal(a.game.state.T % 1, 0); a.step(4); assert(!has(a, 'tumble'));
   },
   '人が遊ぶ: 押さないと落ち、拍どおりなら続き、段数違いは落ちる'() {

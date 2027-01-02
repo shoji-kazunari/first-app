@@ -50,7 +50,6 @@
       if (k === 0) chord.slice(0, 3).forEach((c) => tone('triangle', hz(root + 12 + c), t, 1.7, 0.07, duck));
       if (s.combo >= 15 || hot) tone('square', hz(root + 24 + chord[k % 4]), t, 0.09, 0.045, duck);
       if ((s.combo >= 40 || hot) && LEAD[k] != null) tone('sawtooth', hz(root + 36 + chord[LEAD[k]] - (bar === 2 ? 12 : 0)), t, 0.2, 0.06, duck);
-      if (s.clap > 0 && k % 4 === 0) { hiss(t, 0.1, 0.5, 1000, fx); hiss(t + 0.02, 0.1, 0.3, 1000, fx); }
     }
 
     function update() {
@@ -60,16 +59,16 @@
       while (next / 4 < s.beat + 0.13 / spb) { step16(next, Math.max(now, now + (next / 4 - s.beat) * spb)); next++; }
       out.gain.setTargetAtTime(s.mute ? 0 : volume, now, 0.02);
       fx.gain.setTargetAtTime(volume, now, 0.02);
-      filter.frequency.setTargetAtTime(s.mode === 'tumble' ? 260 : 18000, now, s.mode === 'tumble' ? 0.04 : 0.15);
+      filter.frequency.setTargetAtTime(s.mode === 'tumble' ? 260 : s.blind ? 900 : 18000, now, s.mode === 'tumble' ? 0.04 : 0.15);
     }
 
     bus.on('game', (e) => {
       if (!ac || ac.state !== 'running') return;
       const t = ac.currentTime;
-      if (e.type === 'hindered') { if (e.tier === 1) tone('sawtooth', 400, t, 0.5, 0.25, fx, 40); else { tone('square', 660, t, 0.15, 0.12, fx); tone('square', 660, t + 0.22, 0.15, 0.12, fx); } }
+      if (e.type === 'hindered') { if (e.tier === 1) tone('sawtooth', 400, t, 0.5, 0.25, fx, 40); else if (e.tier === 2) hiss(t, 0.9, 0.5, 500, fx); else if (e.tier === 4) tone('sawtooth', 180, t, 0.9, 0.25, fx, 900); else if (e.tier === 6) { hiss(t, 2, 0.5, 60, fx); tone('sine', 70, t, 2, 0.8, fx, 34); } else { tone('square', 660, t, 0.15, 0.12, fx); tone('square', 660, t + 0.22, 0.15, 0.12, fx); } }
       if (e.type === 'tumble') { hiss(t, 0.5, 0.6, 300, fx); tone('triangle', 900, t, 1, 0.3, fx, 110); }
-      if (e.type === 'helped') [0, 4, 7, 12].forEach((n, i) => tone('triangle', hz(72 + n), t + i * 0.06, 0.25, 0.16, fx));
-      if (e.type === 'blocked' || e.type === 'dodged') tone('triangle', 800, t, 0.3, 0.3, fx, 1600);
+      if (e.type === 'helped') { for (let i = 0; i < 2 + e.tier; i++) tone('triangle', hz(72 + [0, 4, 7][i % 3] + 12 * Math.floor(i / 3)), t + i * 0.06, 0.25, 0.16, fx); if (e.tier === 2) tone('sine', 260, t, 0.4, 0.4, fx, 1100); if (e.tier >= 5) hiss(t, 1.8, 0.5, 400, fx); }
+      if (e.type === 'endured') tone('triangle', 800, t, 0.3, 0.3, fx, 1600);
       if (e.type === 'win') [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => tone('square', hz(60 + n), t + i * 0.1, 0.6, 0.1, fx));
     });
     return { start, update, setVolume(v) { volume = v; } };
