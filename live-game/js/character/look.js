@@ -5,7 +5,7 @@
   'use strict';
   const LG = window.LiveGame;
   const CX = 510; const PIVOT = [535, 780]; // 顔の中心と、首の付け根（元の絵の座標）
-  const ZOOM = 0.245; const TOP = 9;        // 部屋に置く大きさと、上の余白
+  const ZOOM = 0.27; const TOP = 12;        // 部屋に置く大きさと、上の余白
 
   const VS = `attribute vec2 p; varying vec2 uv; varying vec2 q0;
 uniform vec4 at, src; uniform vec2 sheet, view; uniform vec4 head; uniform vec3 turn; uniform vec4 eye; uniform vec4 hair; uniform vec4 hair2; uniform vec3 body; uniform vec2 slant; uniform vec2 pivot;
@@ -34,7 +34,7 @@ void main(){
   const N = { open: 1, browY: 0, browR: 0, tilt: 0, y: 0, zoom: 1, yaw: 0, pitch: 0, iris: 1, lift: 0 };
   const POSE = {
     smug: { tilt: -0.07, pitch: -10 }, happy: { open: 0, browY: -10, y: -8, pitch: -8 }, shock: { open: 1.28, browY: -22, iris: 0.62, zoom: 1.06, y: -16, lift: -80 },
-    angry: { open: 0.86, browY: 11, browR: 0.3, zoom: 1.14, pitch: 12 }, cry: { open: 0, browY: -6, browR: -0.3, y: 62, tilt: 0.12, pitch: 20 },
+    angry: { open: 0.86, browY: 11, browR: 0.3, zoom: 1.1, pitch: 12 }, cry: { open: 0, browY: -6, browR: -0.3, y: 62, tilt: 0.12, pitch: 20 },
     blush: { open: 0.86, browY: -6, browR: -0.2, yaw: 20, tilt: 0.07, pitch: 6 }, dizzy: { open: 0.55, browR: -0.25, y: 20, tilt: 0.05 },
   };
 
@@ -62,7 +62,7 @@ void main(){
     // ばね。目標へ、少し行きすぎながら追いつく
     const spring = (k, c) => ({ x: 0, v: 0, step(to, dt) { this.v += ((to - this.x) * k - this.v * c) * dt; this.x += this.v * dt; return this.x; } });
     const pose = Object.assign({}, N); const sp = { tilt: spring(70, 11), y: spring(90, 11), zoom: spring(110, 13), yaw: spring(45, 11), pitch: spring(60, 12) }; sp.zoom.x = 1;
-    const hb = spring(75, 5), hl = spring(38, 3.4), hr = spring(34, 3.1), hk = spring(28, 3.6), lift = spring(40, 4.5), eyeX = spring(160, 24), eyeY = spring(160, 24);
+    const hb = spring(75, 5), hl = spring(38, 3.4), hr = spring(34, 3.1), hk = spring(28, 3.6), lift = spring(40, 4.5), eyeX = spring(160, 24), eyeY = spring(160, 24), hand = spring(260, 22);
     let blink = 2; let glance = 1; const gaze = [0, 0];
 
     function draw(dt, o) {
@@ -114,7 +114,8 @@ void main(){
       else if (expr === 'happy' && mouth !== 'mouth3') mouth = 'mouth2';
       part(mouth, 0.36, { eye: [...anchor, 1, my] }); // 奥行きは顔と同じ。違えると、顔を向けたときに口だけずれる
       // 体は首ほど動かさない
-      gl.uniform4f(u.head, tilt * 0.14, 0, y * 0.28 + breath + o.tap * 3, 1);
+      // 手元は映らないので、押すたびに左右の肩を交互に動かして、操作しているように見せる
+      gl.uniform4f(u.head, tilt * 0.14 + hand.step(o.tap * 0.03, dt), 0, y * 0.28 + breath + Math.abs(o.tap) * 3, 1);
       const still = (name) => { const p = parts[name]; gl.uniform2f(u.slant, 0, 0); gl.uniform4f(u.at, ...p.at); gl.uniform4f(u.src, ...p.src); gl.uniform3f(u.turn, yaw * 0.15, 0, 0); gl.uniform4f(u.eye, 0, 0, 1, 1); gl.uniform4f(u.hair, 0, 0, 0, 0); gl.uniform4f(u.hair2, 0, 0, 0, 0); gl.uniform1f(u.alpha, 1); gl.uniform3f(u.look, 0, 0, 0); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
       still('body'); gl.uniform4f(u.head, tilt, 0, y, 1);
       part('hairFront', 0.5, { hair: [hb.x, hl.x, hr.x, spread], root: 250 });

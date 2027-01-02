@@ -16,9 +16,9 @@
       if (o.taps !== taps) { taps = o.taps; tap = 1; }
       wait += dt; if (wait < 1 / FPS - 0.004) return; // 部屋は毎秒30枚で十分。残りをゲームに回す
       const d = wait; wait = 0;
-      if (o.expr !== expr) { expr = o.expr; if (expr === 'angry') bang = 1; } // 怒ると机を叩く
+      if (o.expr !== expr) { expr = o.expr; if (expr === 'angry') bang = 1; } // 怒ると、画面の外の机を叩く。マイクとモニターが揺れる
       tap = Math.max(0, tap - d * 9); bang = Math.max(0, bang - d * 2.2); mouth += (Math.min(1, o.level * 8) - mouth) * 0.6;
-      bust.draw(d, { expr, t, mouth, nod: o.pulse, tap, talking: o.talking });
+      bust.draw(d, { expr, t, mouth, nod: o.pulse, tap: taps % 2 ? tap : -tap, talking: o.talking });
       lc.setTransform(scale, 0, 0, scale, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.clearRect(0, 0, W, H);
       lc.drawImage(bust.canvas, 0, 0, W, H); LG.drawMarks(lc, expr, t);
       // 部屋の光をキャラに当てる。左からピンク、右から紫、手前から画面の光
@@ -29,7 +29,7 @@
       lc.globalAlpha = 0.16 + o.pulse * 0.18; lc.fillStyle = low; lc.fillRect(0, 0, W, H); lc.globalAlpha = 1;
       ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, W, H);
       ctx.drawImage(layer, 0, 0, W, H);
-      if (front.complete && front.naturalWidth) ctx.drawImage(front, 0, -Math.abs(Math.sin(bang * 14)) * bang * 9, W, H);
+      if (front.complete && front.naturalWidth) { const v = Math.abs(Math.sin(bang * 14)) * bang * 9; ctx.drawImage(front, 0, -v, W, H + v); }
     }
     return { draw, resize(ratio) { scale = Math.min(1.5, (canvas.clientWidth * ratio) / W) || 1; canvas.width = layer.width = Math.round(W * scale); canvas.height = layer.height = Math.round(H * scale); bust.resize(canvas.width, canvas.height); wait = 1; } };
   };

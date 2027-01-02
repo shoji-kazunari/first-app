@@ -1,5 +1,5 @@
 """配信部屋の背景を作る。 使い方: python render-room.py <出力先> [倍率] [サンプル数]   （要: pip install bpy==5.1.2）
-back = 壁・棚・ネオン・椅子 / front = 机・マイク・キーボード・モニター（透過）。キャラはこの2枚の間に描く。"""
+back = 壁・棚・ネオン・椅子 / front = マイク・モニター（透過）。キャラはこの2枚の間に描く。"""
 import bpy, math, random, sys
 from mathutils import Vector
 out = sys.argv[1]; scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1; spp = int(sys.argv[3]) if len(sys.argv) > 3 else 32
@@ -95,15 +95,7 @@ for d in (-1, 1): box(T + d * .125, .172, 1.0, .004, .01, .6, black, 0)
 for o in BACK[chair0:]: k = .84; o.scale = [v * k for v in o.scale]; p = o.location; o.location = (p.x * k, p.y * k + .24, .92 + (p.z - .92) * k - .03)
 
 cur = FRONT
-desk = mat('desk', (.8, .74, .78), .35, bump=.05, bscale=30)
-box(0, -.36, .925, 3, .5, .035, desk, .006)
-box(.0, -.36, .944, 1.0, .36, .004, mat('mat', (.28, .12, .3), .8), .002)
-# キーボード（七色に光る）
-box(.0, -.3, .956, .4, .14, .018, white, .006, (math.radians(4), 0, 0))
-keys = [mat(f'k{i}', c, .4, .5) for i, c in enumerate([(1, .45, .6), (.95, .8, .9), (.6, .5, 1), (.95, .9, .95)])]
-for r in range(4):
-    for c in range(14): box(-.182 + c * .028, -.35 + r * .03, .972 + r * .0022, .023, .024, .012, keys[(r + c // 3) % 4], .004, (math.radians(4), 0, 0), 2)
-ball(.33, -.34, .962, .035, white, (.9, 1.5, .55)); cyl(-.36, -.36, .99, .035, .09, cream); tube([(-.395, -.36, 1.015), (-.43, -.36, 1.01), (-.43, -.36, .975), (-.393, -.36, .965)], .006, cream)
+# 机と手元は画面の外にある設定なので、置かない
 # マイクとアーム
 tube([(-.75, -.2, .94), (-.72, -.2, 1.16), (-.69, -.2, 1.3)], .011, black); tube([(-.69, -.2, 1.3), (-.5, -.28, 1.2), (-.3, -.34, 1.09)], .009, black); ball(-.69, -.2, 1.3, .02, metal)
 mr = (0, math.radians(62), math.radians(20)); md = Vector((math.cos(math.radians(20)) * .9, math.sin(math.radians(20)) * .9, .45)).normalized(); mp = Vector((-.262, -.33, 1.082))
@@ -118,7 +110,7 @@ light('AREA', (0, -1.5, 1.9), 13, (1, .84, .8), 1.1, (0, .1, 1.1)); light('AREA'
 light('AREA', (.45, -.15, 1.17), 1.5, (.5, .8, 1), .35, (0, 0, 1.1))
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.05, .03, .07, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .6
 cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co
-co.location = (0, -1.35, 1.27); co.rotation_euler = (math.radians(84.5), 0, 0); cam.lens = 34; cam.dof.use_dof = True; cam.dof.focus_distance = 1.3; cam.dof.aperture_fstop = .95
+co.location = (0, -1.35, 1.27); co.rotation_euler = (math.radians(88), 0, 0); cam.lens = 34; cam.dof.use_dof = True; cam.dof.focus_distance = 1.3; cam.dof.aperture_fstop = .95
 sc.render.engine = 'CYCLES'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .12
 sc.render.resolution_x = int(1440 * scale); sc.render.resolution_y = int(580 * scale); sc.render.threads_mode = 'FIXED'; sc.render.threads = 4
 for name, show, hide in (('back', BACK, FRONT), ('front', FRONT, BACK)):
