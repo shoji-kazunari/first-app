@@ -372,6 +372,32 @@ function buildRobotsTxt(siteBaseUrl) {
   return `User-agent: *\nAllow: /\nDisallow: /tests/\n\nSitemap: ${base}/sitemap.xml\n`;
 }
 
+// 【CSS・JSの読み込みに版番号を付ける】
+// サイトのCSS・JSはブラウザに最大10分キャッシュされる（GitHub Pagesの max-age=600）。
+// 公開直後に「HTMLは新しいのにCSSだけ古い」状態になり、見た目が崩れて見えることがあった
+// （2027-01-01、TOPの新台リリースの1行表示で発生）。
+// そこで、ページから読み込む自前のCSS・JSの後ろに ?v=<そのファイルの中身のハッシュ先頭8桁> を付ける。
+// 中身が変わったファイルだけURLが変わるので、変わったものは必ず読み直され、変わらないものは
+// キャッシュがそのまま効く。CSS・JSを直したら、このスクリプトを実行し直すこと（--check でも検出する）。
+const ASSET_REF_PATTERN = /(\s(?:href|src)=")([^"?#:]+\.(?:css|js))(?:\?v=[0-9a-f]+)?(")/g;
+const assetHashCache = new Map();
+function assetHash(absPath) {
+  if (!assetHashCache.has(absPath)) {
+    const hash = fs.existsSync(absPath)
+      ? require("crypto").createHash("sha1").update(fs.readFileSync(absPath)).digest("hex").slice(0, 8)
+      : null;
+    assetHashCache.set(absPath, hash);
+  }
+  return assetHashCache.get(absPath);
+}
+function withAssetVersions(html, htmlFilePath) {
+  const dir = path.dirname(htmlFilePath);
+  return html.replace(ASSET_REF_PATTERN, (all, head, ref, tail) => {
+    const hash = assetHash(path.resolve(dir, ref));
+    return hash ? `${head}${ref}?v=${hash}${tail}` : `${head}${ref}${tail}`;
+  });
+}
+
 function main() {
   const checkOnly = process.argv.includes("--check");
   const { machines, machineFiles, PachiSim, format, siteTitle, siteBaseUrl } = loadSite();
@@ -431,6 +457,11 @@ function main() {
     label: "robots.txt",
     filePath: path.join(ROOT, "robots.txt"),
     content: buildRobotsTxt(siteBaseUrl),
+  });
+
+  // HTMLはすべて、自前のCSS・JSの読み込みに版番号を付けてから書き出す
+  outputs.forEach((out) => {
+    if (out.filePath.endsWith(".html")) out.content = withAssetVersions(out.content, out.filePath);
   });
 
   let changed = 0;

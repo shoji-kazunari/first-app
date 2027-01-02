@@ -118,4 +118,7 @@ RUSHが複数種類ある、突入率が100%でないといった機種は、状
 - **アクセス解析・公開先URL（canonical）・独自ドメインへの移行** … `tools/README.md`
 - **測定IDと公開先URL** は `assets/js/core/config.js` の1箇所にだけ書く
 - 外部へ送る項目を増やしたら、必ず `privacy/index.html` も直す
+- **CSS・JSを直したら `node tools/build-machine-pages.js` を実行する。** 全ページの読み込みに
+  ファイルの中身から作った版番号（`?v=…`）が付いていて、実行しないと古いCSS・JSがキャッシュから使われる
+  （詳しくは `tools/README.md`）
 - コミットメッセージ・PR・コード内に、使ったモデル名を書かない
