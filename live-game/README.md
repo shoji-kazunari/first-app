@@ -19,7 +19,7 @@
 | `js/voice.js` | 録音した声を、曲と同じ音の通り道で鳴らす |
 | `js/room.js` | 画面の上側。キャラの部屋。**どのゲームとも組める** |
 | `assets/` | 部屋の絵（`tools/render-room.py`）、声（`tools/build-voice.js`）、キャラの部品（`tools/build-bust.py`）。すべて生成物 |
-| `art/` | キャラの元絵。正面の絵1枚と、分けた素材4枚。配信には使わない |
+| `art/` | キャラの元絵。正面の絵 `base.png` と、写っていない所を補う素材2枚（後ろ髪、瞳）。配信には使わない |
 | `vendor/` | three.js 0.160.0（MIT） |
 
 - **ゲームを足す**: `js/games/` に置き、`spiral.js` 冒頭の形と出来事の種類に合わせ、`config.game` を変える。

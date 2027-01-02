@@ -8,10 +8,10 @@
   const ZOOM = 0.245; const TOP = 9;        // 部屋に置く大きさと、上の余白
 
   const VS = `attribute vec2 p; varying vec2 uv; varying vec2 q0;
-uniform vec4 at, src; uniform vec2 sheet, view; uniform vec4 head; uniform vec3 turn; uniform vec4 eye; uniform vec4 hair; uniform vec4 hair2; uniform vec3 body; uniform vec2 pivot;
+uniform vec4 at, src; uniform vec2 sheet, view; uniform vec4 head; uniform vec3 turn; uniform vec4 eye; uniform vec4 hair; uniform vec4 hair2; uniform vec3 body; uniform vec2 slant; uniform vec2 pivot;
 void main(){
   vec2 q = at.xy + p * at.zw; uv = (src.xy + p * src.zw) / sheet; q0 = q;
-  q = eye.xy + (q - eye.xy) * eye.zw;                      // 目や口の開き
+  q = eye.xy + (q - eye.xy) * eye.zw; q.y += (q.x - slant.y) * slant.x;                     // 目や口の開き
   float t = clamp((q.y - hair2.x) / 560.0, 0.0, 1.0); t *= t; // 毛先ほど大きく揺れる
   float side = smoothstep(110.0, 210.0, abs(q.x - ${CX}.0)); float s = sign(q.x - ${CX}.0);
   q.x += t * mix(hair.x, s < 0.0 ? hair.y : hair.z, side) + t * s * side * hair.w; q.y += t * hair2.y * mix(0.35, 1.0, side);
@@ -26,15 +26,15 @@ void main(){
   vec4 c = texture2D(tex, uv);
   if (look.z > 0.0) {                                       // 白目の中にだけ、瞳を描く
     vec2 m = irisAt.xy + irisAt.zw * 0.5 + look.xy; vec2 k = (q0 - m) / (irisAt.zw * look.z) + 0.5;
-    if (k.x > 0.0 && k.x < 1.0 && k.y > 0.0 && k.y < 1.0) { vec4 i = texture2D(tex, (irisSrc.xy + k * irisSrc.zw) / sheet); float white = smoothstep(0.45, 0.72, min(c.r, min(c.g, c.b))) * c.a; c = mix(c, i + c * (1.0 - i.a), white); }
+    if (k.x > 0.0 && k.x < 1.0 && k.y > 0.0 && k.y < 1.0) { vec4 i = texture2D(tex, (irisSrc.xy + k * irisSrc.zw) / sheet); c = i * c.a + c * (1.0 - i.a); }
   }
   gl_FragColor = c * alpha; }`;
 
   // 表情ごとの姿勢。open=目の開き browY/browR=眉 tilt=首の傾き y=沈み込み zoom=乗り出し yaw/pitch=顔の向き lift=髪の浮き
   const N = { open: 1, browY: 0, browR: 0, tilt: 0, y: 0, zoom: 1, yaw: 0, pitch: 0, iris: 1, lift: 0 };
   const POSE = {
-    smug: { open: 0.9, tilt: -0.07, pitch: -10 }, happy: { open: 0, browY: -10, y: -8, pitch: -8 }, shock: { open: 1.28, browY: -22, iris: 0.62, zoom: 1.06, y: -16, lift: -80 },
-    angry: { open: 0.82, browY: 8, browR: 0.16, zoom: 1.14, pitch: 12 }, cry: { open: 0, browY: -6, browR: -0.3, y: 62, tilt: 0.12, pitch: 20 },
+    smug: { tilt: -0.07, pitch: -10 }, happy: { open: 0, browY: -10, y: -8, pitch: -8 }, shock: { open: 1.28, browY: -22, iris: 0.62, zoom: 1.06, y: -16, lift: -80 },
+    angry: { open: 0.86, browY: 11, browR: 0.3, zoom: 1.14, pitch: 12 }, cry: { open: 0, browY: -6, browR: -0.3, y: 62, tilt: 0.12, pitch: 20 },
     blush: { open: 0.86, browY: -6, browR: -0.2, yaw: 20, tilt: 0.07, pitch: 6 }, dizzy: { open: 0.55, browR: -0.25, y: 20, tilt: 0.05 },
   };
 
@@ -43,7 +43,7 @@ void main(){
     const none = { canvas, draw() {}, resize() {} }; if (!gl) return none;
     const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
     const prog = gl.createProgram(); gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog)); gl.useProgram(prog);
-    const u = {}; for (const n of ['at', 'src', 'sheet', 'view', 'head', 'turn', 'eye', 'hair', 'hair2', 'body', 'pivot', 'irisAt', 'irisSrc', 'look', 'alpha']) u[n] = gl.getUniformLocation(prog, n);
+    const u = {}; for (const n of ['at', 'src', 'sheet', 'view', 'head', 'turn', 'eye', 'hair', 'hair2', 'body', 'pivot', 'slant', 'irisAt', 'irisSrc', 'look', 'alpha']) u[n] = gl.getUniformLocation(prog, n);
     const GX = 14; const GY = 14; const v = []; const ix = [];
     for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) v.push(x / GX, y / GY);
     for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) { const a = y * (GX + 1) + x; ix.push(a, a + 1, a + GX + 1, a + 1, a + GX + 2, a + GX + 1); }
@@ -85,33 +85,38 @@ void main(){
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3f(u.body, sx, 0, zoom); gl.uniform4f(u.head, tilt, 0, y, 1);
       function part(name, depth, f = {}) {
         const p = parts[name]; const at = f.at ? [...f.at, p.at[2], p.at[3]] : p.at; gl.uniform4f(u.at, ...at); gl.uniform4f(u.src, ...p.src); gl.uniform3f(u.turn, yaw, pitch, depth); gl.uniform4f(u.eye, ...(f.eye || [0, 0, 1, 1]));
-        gl.uniform4f(u.hair, ...(f.hair || [0, 0, 0, 0])); gl.uniform4f(u.hair2, f.root || 0, f.hair ? lift.x : 0, 0, 0); gl.uniform1f(u.alpha, f.alpha == null ? 1 : f.alpha);
+        gl.uniform2f(u.slant, ...(f.slant || [0, 0])); gl.uniform4f(u.hair, ...(f.hair || [0, 0, 0, 0])); gl.uniform4f(u.hair2, f.root || 0, f.hair ? lift.x : 0, 0, 0); gl.uniform1f(u.alpha, f.alpha == null ? 1 : f.alpha);
         if (f.iris) { const q = parts[f.iris]; gl.uniform4f(u.irisAt, ...q.at); gl.uniform4f(u.irisSrc, ...q.src); gl.uniform3f(u.look, gx, gy, pose.iris); } else gl.uniform3f(u.look, 0, 0, 0);
         gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0);
       }
       const spread = -lift.x * 0.55;
       part('hairBack', -0.55, { hair: [hk.x * 0.5, hk.x, hk.x, spread * 0.8], root: 260 });
-      part('face', 0.25);
+      part('face', 0.36);
       if (expr === 'blush' || expr === 'happy') { part('blush', 0.35, { at: [352, 528] }); part('blush', 0.35, { at: [598, 528] }); }
       const open = blink < 0 ? Math.min(pose.open, Math.abs(blink + 0.08) / 0.08) : pose.open;
       const lashes = [];
       for (const d of ['L', 'R']) {
-        const w = parts['white' + d].at, l = parts['lash' + d].at; const low = w[1] + w[3] * 0.86; const lx = l[0] + l[2] / 2;
-        if (open > 0.14) part('white' + d, 0.42, { eye: [0, low, 1, open], iris: 'iris' + d });
-        const top = low - w[3] * 0.72 * Math.max(0, open);
-        // まつげは上まぶたと一緒に動く。閉じると下向き、笑うと上向きの弧になる
-        lashes.push(() => { if (open > 0.14) part('lash' + d, 0.44, { at: [l[0], top - l[3] * 0.62] }); else if (expr === 'happy') part('lash' + d, 0.44, { at: [l[0], low - l[3] * 0.95] }); else part('lash' + d, 0.44, { at: [l[0], low - l[3] * 0.5], eye: [lx, low - 6, 1, -0.8] }); });
-        const b = parts['brow' + d].at; const s = d === 'L' ? 1 : -1; part('brow' + d, 0.4, { at: [b[0] + s * pose.browR * 30, b[1] + pose.browY], eye: [b[0], b[1] + b[3] / 2 + pose.browY, 1, 1 + pose.browR * 2.4] });
+        const w = parts['white' + d].at, l = parts['lash' + d].at, b = parts['brow' + d].at; const k = d === 'L' ? 1 : -1;
+        const low = w[1] + w[3] - 5; const high = w[1] + 9;
+        part('brow' + d, 0.4, { at: [b[0], b[1] + pose.browY], eye: [0, b[1] + b[3] / 2 + pose.browY, 1, 1 + Math.abs(pose.browR)], slant: [k * pose.browR, b[0] + b[2] / 2] });
+        if (open > 0.3) {
+          part('white' + d, 0.42, { eye: [0, low, 1, open], iris: 'iris' + d }); part('rim' + d, 0.42, { eye: [0, low, 1, open] });
+          // 上まつげは、まぶたと一緒に上下する
+          lashes.push(() => part('lash' + d, 0.42, { at: [l[0], l[1] + (low - high) * (1 - open)], eye: [0, l[1] + l[3] / 2, 1, 0.75 + Math.min(open, 1) * 0.25] }));
+        } else lashes.push(() => part((expr === 'happy' ? 'smile' : 'shut') + d, 0.42));
       }
-      if (expr === 'cry') for (const [x, k] of [[392, 0], [626, 0.5]]) { const f = (t * 0.9 + k) % 1; part('tear', 0.42, { at: [x, 526], alpha: 0.9 }); part('tear', 0.42, { at: [x + 3, 540 + f * 60], alpha: 1 - f }); }
-      const m = o.talking ? o.mouth : 0; const scream = expr === 'shock' ? 1.3 : 1;
-      const mouth = m > 0.55 || (expr === 'shock' && m > 0.2) ? 'mouth3' : m > 0.26 || (expr === 'happy' && !o.talking) ? 'mouth2' : m > 0.07 || expr === 'shock' || expr === 'cry' ? 'mouth1' : 'mouth0';
-      const ma = parts[mouth].at; part(mouth, 0.46, { eye: [ma[0] + ma[2] / 2, ma[1], mouth === 'mouth3' ? 0.85 + m * 0.25 : 1, mouth === 'mouth3' ? (0.7 + m * 0.4) * scream : 1] });
+      if (expr === 'cry') for (const [x, k] of [[386, 0], [640, 0.5]]) { const f = (t * 0.9 + k) % 1; part('tear', 0.42, { at: [x, 514], alpha: 0.9 }); part('tear', 0.42, { at: [x + 3, 528 + f * 60], alpha: 1 - f }); }
+      const m = o.talking ? o.mouth : 0; let mouth = m > 0.55 ? 'mouth3' : m > 0.26 ? 'mouth2' : m > 0.07 ? 'mouth1' : 'mouth0'; let my = 1;
+      if (expr === 'shock') { mouth = m > 0.2 ? 'scream' : 'sob'; my = 0.8 + m * 0.35; }
+      else if (expr === 'cry') { mouth = 'sob'; my = 0.7 + m * 0.6; }
+      else if (expr === 'angry') { mouth = m > 0.4 ? 'scream' : 'grit'; my = mouth === 'grit' ? 1 + m * 0.3 : 0.7; }
+      else if (expr === 'happy' && mouth !== 'mouth3') mouth = 'mouth2';
+      const ma = parts[mouth].at; part(mouth, 0.46, { eye: [ma[0] + ma[2] / 2, 600, 1, my] });
       // 体は首ほど動かさない
       gl.uniform4f(u.head, tilt * 0.14, 0, y * 0.28 + breath + o.tap * 3, 1);
-      const still = (name) => { const p = parts[name]; gl.uniform4f(u.at, ...p.at); gl.uniform4f(u.src, ...p.src); gl.uniform3f(u.turn, yaw * 0.15, 0, 0); gl.uniform4f(u.eye, 0, 0, 1, 1); gl.uniform4f(u.hair, 0, 0, 0, 0); gl.uniform4f(u.hair2, 0, 0, 0, 0); gl.uniform1f(u.alpha, 1); gl.uniform3f(u.look, 0, 0, 0); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
+      const still = (name) => { const p = parts[name]; gl.uniform2f(u.slant, 0, 0); gl.uniform4f(u.at, ...p.at); gl.uniform4f(u.src, ...p.src); gl.uniform3f(u.turn, yaw * 0.15, 0, 0); gl.uniform4f(u.eye, 0, 0, 1, 1); gl.uniform4f(u.hair, 0, 0, 0, 0); gl.uniform4f(u.hair2, 0, 0, 0, 0); gl.uniform1f(u.alpha, 1); gl.uniform3f(u.look, 0, 0, 0); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
       still('body'); gl.uniform4f(u.head, tilt, 0, y, 1);
-      part('hairFront', 0.62, { hair: [hb.x, hl.x, hr.x, spread], root: 250 });
+      part('hairFront', 0.5, { hair: [hb.x, hl.x, hr.x, spread], root: 250 });
       for (const f of lashes) f(); // まつげは、元の絵と同じく髪の上に出す
       part('headset', 0.5);
     }
