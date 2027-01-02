@@ -98,7 +98,15 @@ const tests = {
   },
   'フィーバーのあと、拍に合わせて戻る'() {
     const a = setup(4); a.game.setSkill(0); a.step(20); a.director.receive(gift('help', 2000)); until(a, () => a.game.state.fever > 0); until(a, () => a.game.state.fever === 0);
-    assert.equal(a.game.state.T % 1, 0); a.step(4); assert(!has(a, 'tumble'));
+    until(a, () => !a.game.state.landing); assert.equal(a.game.state.T % 4, 0); a.step(4); assert(!has(a, 'tumble'));
+  },
+  '人が遊ぶ: ダッシュとフィーバーは押さなくても、連打しても登り、3拍以上の間をおいて操作が戻る'() {
+    for (const v of [100, 2000]) for (const mash of [false, true]) {
+      const a = setup(4); a.game.setManual(true); const s = a.game.state; a.step(0.5); a.director.receive(gift('help', v)); until(a, () => s.fever > 0);
+      const from = a.game.pos(); let t = 0; while (s.fever > 0 || s.landing) { if (mash) a.game.press(1 + (t % 3)); a.step(1 / 60); assert(++t < 3600); }
+      assert(!has(a, 'tumble') && !has(a, 'slip') && a.game.pos() > from + 15); assert(s.T - s.beat >= 2.9, '間 ' + (s.T - s.beat));
+      const hit = () => { if (s.beat >= s.T && !s.pressed) a.game.press(s.nodes[s.k].n); }; a.step(5, hit); assert(!has(a, 'tumble') && !has(a, 'slip'));
+    }
   },
   '人が遊ぶ: 押さないと落ち、拍どおりなら続き、段数違いは落ちる'() {
     const a = setup(5); a.game.setManual(true); a.step(20); assert(has(a, 'slip') && a.game.pos() === 0);

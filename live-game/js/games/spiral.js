@@ -11,8 +11,7 @@
 (function () {
   'use strict';
   const LG = window.LiveGame;
-  const PERFECT = 0.05; // 秒
-  const GOOD = 0.11;
+  const GOOD = 0.11; // 秒。押すのがこれ以上ずれたら失敗
   const e = 0.5;
   // 4拍ぶんの譜面。[何段ジャンプか, 何拍で着くか]。高い所ほど下の行を使う
   const PHRASES = [
@@ -50,7 +49,7 @@
       build();
       Object.assign(s, {
         phase: 'play', mode: 'hop', left: config.timeLimit, resultT: 0, won: false, combo: 0, best: 0, maxCombo: 0,
-        mute: null, blind: null, rush: null, rock: null, quake: null, fever: 0, feverBy: null, tumble: null, fly: null, judge: null, judgeAge: 9, near: false, mark: 0, streakAt: 30,
+        mute: null, blind: null, rush: null, rock: null, quake: null, fever: 0, feverBy: null, tumble: null, fly: null, landing: false, judge: null, judgeAge: 9, near: false, mark: 0, streakAt: 30,
       });
       stand(0);
       emit('start', {});
@@ -60,7 +59,7 @@
     function stand(k) {
       let start = Math.ceil(s.beat / 4) * 4;
       if (start - s.beat < 3) start += 4;
-      s.k = s.from = k; s.T = s.hopAt = s.ready = start; s.pressed = null; s.mode = 'hop';
+      s.k = s.from = k; s.T = s.hopAt = s.ready = start; s.pressed = null; s.mode = 'hop'; s.landing = false;
       tempo();
       plan();
     }
@@ -69,19 +68,20 @@
 
     // 自動プレイの指。次の音をいつ押すか先に決める（null は押しそこない）
     function plan() {
-      if (s.manual && !(s.fever > 0)) { s.finger = null; return; }
+      if (s.landing || (s.manual && !(s.fever > 0))) { s.finger = null; return; }
       let err = gauss() * Math.max(0.026, s.mute ? P.mute : 0, s.blind ? P.blind : 0, s.rush ? P.rush : 0);
       if (s.fever > 0) err = 0;
       else if (rng() < slipRate) err = 1;
       s.finger = Math.abs(err) > GOOD ? null : s.T + (err * s.bpm) / 60;
     }
 
-    function press(n) {
+    function press(n, auto) {
+      if (s.landing || (s.fever > 0 && !auto)) return; // ダッシュ中は自動で登る。押しても失敗にしない
       if (s.phase !== 'play' || s.mode !== 'hop' || s.pressed || s.k >= s.nodes.length - 1) return;
       const off = Math.abs(sec(s.beat - s.T));
       if (off > GOOD) return;
       const ok = n === s.nodes[s.k].n;
-      s.pressed = { n, judge: ok ? (off <= PERFECT ? 'perfect' : 'good') : 'miss' };
+      s.pressed = { n, judge: ok ? 'good' : 'miss' };
       s.judge = s.pressed.judge; s.judgeAge = 0; s.taps++;
     }
 
@@ -96,7 +96,7 @@
       while (k > 0 && !(s.nodes[k].head && s.nodes[k].step <= at - size)) k--;
       const steps = Math.round(at) - s.nodes[k].step;
       s.judge = 'miss'; s.judgeAge = 0; s.combo = 0; s.streakAt = 30; s.mute = s.blind = s.rush = s.quake = null; s.rock = s.rock && !s.rock.passed ? s.rock : null;
-      s.mode = 'tumble';
+      s.mode = 'tumble'; s.landing = false;
       s.tumble = { from: at, to: s.nodes[k].step, k, t: 0, dur: Math.min(3.6, Math.max(0.9, 0.8 + steps * 0.014)), steps, user };
       emit(steps < 1 ? 'slip' : 'tumble', { steps, user });
     }
@@ -108,7 +108,7 @@
       const steps = s.nodes[k].step - Math.round(at);
       let land = Math.ceil((s.beat + Math.max(1.5, ((0.5 + steps * 0.008) * s.bpm) / 60) + 1) / 4) * 4;
       if (s.rock && !s.rock.passed) s.rock.step += steps; // 岩は付いてくる。応援で妨害は消えない
-      Object.assign(s, { mode: 'fly', from: k, k, T: land, hopAt: land, ready: s.beat, pressed: null, finger: null });
+      Object.assign(s, { mode: 'fly', from: k, k, T: land, hopAt: land, ready: land, pressed: null, finger: null });
       s.fly = { from: at, to: s.nodes[k].step, t0: s.beat, t1: land - 1, steps, kind, user };
     }
     function landed() {
@@ -129,16 +129,16 @@
       s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo);
       s.from = s.k; s.k++; s.hopAt = at; s.pressed = null;
       s.T += s.fever > 0 ? pace() : node.len;
-      // フィーバーは譜面の頭まで続け、そこで拍に合わせ直す
+      // 自動の上昇は譜面の頭まで続け、着いたらひと休みして、数えてから操作を返す
       if (s.fever > 1) s.fever--;
-      if (s.fever === 1 && next.head) { s.fever = 0; s.T = Math.ceil(s.T); emit('raised', { steps: Math.round((next.step - s.feverBy.from) * (1 - pace())), user: s.feverBy.user, kind: 'fever' }); }
+      if (s.fever === 1 && next.head) { s.fever = 0; s.landing = true; emit('raised', { steps: Math.round((next.step - s.feverBy.from) * (1 - pace())), user: s.feverBy.user, kind: 'fever' }); }
       tempo(); reach(node.step);
       if (s.combo >= s.streakAt) { emit('streak', { count: s.combo }); s.streakAt += 40; }
       plan();
     }
 
     function finish(won) {
-      s.phase = 'result'; s.won = won; s.resultT = 9; s.rock = s.mute = s.blind = s.rush = s.quake = null; s.fever = 0;
+      s.phase = 'result'; s.won = won; s.resultT = 9; s.rock = s.mute = s.blind = s.rush = s.quake = null; s.fever = 0; s.landing = false;
       if (won) s.best = top;
       emit(won ? 'win' : 'timeup', {});
     }
@@ -156,7 +156,7 @@
       return a + (s.nodes[s.k].step - a) * hop();
     }
 
-    const fever = (n, kind) => (user) => { s.fever = n; s.feverBy = { user, kind, from: s.nodes[s.k].step }; plan(); };
+    const fever = (n, kind) => (user) => { s.fever = n; s.pressed = null; s.feverBy = { user, kind, from: s.nodes[s.k].step }; plan(); };
     const lift = (kind) => (user) => fly(P[kind], kind, user);
     const spell = (kind, beats, fall) => (user) => { s[kind] = { until: s.beat + beats, user, fall }; tempo(); plan(); };
     const roll = (giant) => (user) => { s.rock = { step: pos() + 60, user, giant }; };
@@ -171,10 +171,10 @@
         6: { label: '塔くずし', hint: `約${P.quake}段落とす`, run(user) { s.quake = { t: 2, user }; } },
       },
       help: {
-        1: { label: 'ダッシュ', hint: '少しだけ倍速', run: fever(12, 'dash') },
+        1: { label: 'ダッシュ', hint: '自動で少し上がる', run: fever(20, 'dash') },
         2: { label: 'バネ', hint: `約${P.spring}段上がる`, run: lift('spring') },
         3: { label: '風船', hint: `約${P.balloon}段上がる`, run: lift('balloon') },
-        4: { label: 'フィーバー', hint: '無敵で4倍速', run: fever(76, 'fever') },
+        4: { label: 'フィーバー', hint: '自動で一気に上がる', run: fever(76, 'fever') },
         5: { label: 'ロケット', hint: `約${P.rocket}段上がる`, run: lift('rocket') },
         6: { label: '悪魔の翼', hint: `約${P.wings}段上がる`, run: lift('wings') },
       },
@@ -209,8 +209,9 @@
         if (d.t >= d.dur) { s.tumble = null; if (s.rock && !s.rock.passed) s.rock.step = Math.max(s.nodes[d.k].step + 60, s.rock.step - d.steps); stand(d.k); if (d.steps > 0) emit('fell', { steps: d.steps, user: d.user }); }
       } else if (s.mode === 'fly') { if (s.beat >= s.fly.t1) landed(); } else {
         if (s.k === s.nodes.length - 1) { if (s.beat >= s.T) finish(true); return; }
-        if (s.finger != null && !s.pressed && s.beat >= s.finger) press(s.nodes[s.k].n);
-        const miss = s.pressed ? s.pressed.judge === 'miss' : sec(s.beat - s.T) > GOOD;
+        if (s.landing) { if (s.beat >= s.T) stand(s.k); }
+        else if (s.finger != null && !s.pressed && s.beat >= s.finger) press(s.nodes[s.k].n, true);
+        const miss = s.pressed ? s.pressed.judge === 'miss' : !s.landing && sec(s.beat - s.T) > GOOD;
         if (miss && s.beat >= s.T) { const c = culprit(); tumble(danger(c ? c.fall : 12), c ? c.user : null); }
         else if (s.pressed && s.beat >= s.T) advance(Math.max(s.T, s.beat - 0.05));
       }
@@ -225,7 +226,7 @@
       effects, pace, update, apply, press, reset, state: s, pos, hop, danger: () => danger(), zoneOf,
       // 受け付けられないものは、司令塔が捨てずに待たせる。種類が違えば重ねて効く
       canAccept(side, tier) {
-        if (s.phase !== 'play' || s.mode !== 'hop' || s.k >= s.nodes.length - 1) return false;
+        if (s.phase !== 'play' || s.mode !== 'hop' || s.landing || s.k >= s.nodes.length - 1) return false;
         if (side === 'help') return !(s.fever > 0) || (tier !== 1 && tier !== 4);
         if (s.fever > 0 || s.beat < s.ready || s.quake) return false; // 無敵の間に投げた妨害を、無駄にしない
         return !s[['mute', 'blind', 'rock', 'rush', 'rock', 'quake'][tier - 1]];

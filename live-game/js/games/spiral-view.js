@@ -8,7 +8,13 @@
   const RISE = 0.52;              // 1段ぶんの高さ
   const R = 6.5;
   const SKY = [0xff9e6d, 0xff5f86, 0x5b2a86, 0x0c1038].map((c) => new T.Color(c));
-  const PAD = [0xffffff, 0xfff3dc, 0xffd23f, 0xff4f81].map((c) => new T.Color(c)); // 次のジャンプが1/2/3段
+  // 1/2/3段ジャンプの印。流れる印・足場・ボタンで同じ形と色を使う（ボタンの色は style.css）
+  LG.MARKS = [null,
+    { color: '#ff6fc4', path: (g, x, y, r) => g.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7) },
+    { color: '#f0333f', path: (g, x, y, r) => g.arc(x, y, r, 0, 7) },
+    { color: '#12b886', path: (g, x, y, r) => { g.moveTo(x, y - r * 1.05); g.lineTo(x + r * 1.05, y + r * 0.75); g.lineTo(x - r * 1.05, y + r * 0.75); g.closePath(); } },
+  ];
+  const PAD = LG.MARKS.map((m) => new T.Color(m ? m.color : 0xffffff));
   const DIM = [0x9a6a8a, 0xb5688f, 0x6f5bb5, 0x4b62b8].map((c) => new T.Color(c));
 
   const GREY = new T.Color(0x3c3844); const RED = new T.Color(0xb3122e);
@@ -32,6 +38,11 @@
     g.fillStyle = '#2b1230'; g.beginPath(); g.roundRect(8, 8, 496, 176, 40); g.fill();
     g.lineWidth = 12; g.strokeStyle = '#ffd23f'; g.stroke();
     g.fillStyle = '#fff'; g.font = '110px "Mochiy Pop One","Yu Gothic",sans-serif'; g.textAlign = 'center'; g.fillText(text, 256, 136);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function markTexture(m) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.lineWidth = 17; g.lineJoin = 'round'; g.strokeStyle = '#fff'; m.path(g, 64, 66, 42); g.stroke();
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
   function makePal() {
@@ -80,6 +91,8 @@
 
     // 足場
     const pads = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.34, 1.45), new T.MeshLambertMaterial({}), s.top + 1); pads.frustumCulled = false; scene.add(pads);
+    const signs = [null, 1, 2, 3].map((n) => n && new T.MeshBasicMaterial({ map: markTexture(LG.MARKS[n]), transparent: true, depthWrite: false }));
+    const marks = [...Array(7)].map(() => { const m = new T.Mesh(new T.PlaneGeometry(1.15, 1.7), signs[1]); m.rotation.order = 'YXZ'; scene.add(m); return m; });
     let built = null; let painted = ''; const range = [0, 0]; const col = new T.Color();
     function buildPads() {
       built = s.nodes; pads.count = s.nodes.length;
@@ -126,6 +139,10 @@
           }
           if (b2 > a) pc.addUpdateRange(a * 3, (b2 - a) * 3);
         }
+        marks.forEach((m, i) => { // 次の7つの足場に、押す印を描く
+          const n = s.nodes[s.k + i]; m.visible = !!n && n.n > 0 && !s.mute && !s.blind && !(s.fever > 0); if (!m.visible) return;
+          const q = at(n.step, R - 0.1); m.material = signs[n.n]; m.position.set(q.x, q.y + 0.02, q.z); m.rotation.set(-Math.PI / 2, n.step * ANG + Math.PI / 2, 0);
+        });
         range[0] = from; range[1] = to; pc.needsUpdate = true;
       }
 

@@ -15,7 +15,7 @@
   <div id="play">
     <canvas id="world" role="img" aria-label="螺旋の塔を登るゲーム画面"></canvas>
     <canvas id="hud" width="720" height="990" aria-hidden="true"></canvas>
-    <div id="pads" hidden><button type="button" value="1">1段</button><button type="button" value="2">2段</button><button type="button" value="3">3段</button></div>
+    <div id="pads" hidden><button type="button" value="1" aria-label="しかく"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="8" width="24" height="24"/></svg></button><button type="button" value="2" aria-label="まる"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/></svg></button><button type="button" value="3" aria-label="さんかく"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 35 31H5Z"/></svg></button></div>
     <button type="button" id="start">配信スタート</button>
   </div>
 </div>
@@ -36,7 +36,7 @@
   </section>
   <section>
     <h2>配信者用の調整</h2>
-    <label><input type="checkbox" id="manual"> 自分で遊ぶ（1・2・3キーか画面のボタン）</label>
+    <label><input type="checkbox" id="manual"> 自分で遊ぶ（□ ○ △ のボタン。キーボードは左から1・2・3）</label>
     <div class="row"><label><input type="checkbox" id="hold"> 妨害を一時停止</label><span id="queue">順番待ち 0件</span></div>
     <label>妨害の間隔 <input type="range" id="gap" min="0" max="20" value="5"><output id="gapOut"></output></label>
     <label>うっかりミス <input type="range" id="miss" min="0" max="2" step="0.1" value="0.2"><output id="missOut"></output></label>
