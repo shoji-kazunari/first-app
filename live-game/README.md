@@ -18,13 +18,15 @@
 | `js/character/` | キャラ本体。`brain`=反応と記憶、`lines`=セリフ、`look`=見た目 |
 | `js/voice.js` | 録音した声を、曲と同じ音の通り道で鳴らす |
 | `js/room.js` | 画面の上側。キャラの部屋。**どのゲームとも組める** |
-| `assets/` | 部屋の絵（`tools/render-room.py`）と声（`tools/build-voice.js`）。どちらも生成物 |
+| `assets/` | 部屋の絵（`tools/render-room.py`）、声（`tools/build-voice.js`）、キャラの部品（`tools/build-bust.py`）。すべて生成物 |
+| `art/` | キャラの元絵。正面の絵1枚と、分けた素材4枚。配信には使わない |
 | `vendor/` | three.js 0.160.0（MIT） |
 
 - **ゲームを足す**: `js/games/` に置き、`spiral.js` 冒頭の形と出来事の種類に合わせ、`config.game` を変える。
   出来事の種類を守れば、キャラ側は直さなくてよい。絵・曲・画面の文字（`spiral-view` `music` `spiral-hud`）は
   塔専用なので、2本目を作るときにゲームごとに選べるようにする
-- **見た目を3Dにする**: `look.js` の `drawBust` と `drawHands` を差し替える
+- **キャラの絵を替える**: `art/` を差し替え、`tools/build-bust.py` の位置を測り直して実行する
+- **Live2Dや3Dにする**: `look.js` の `createBust` を同じ形で作り直す
 - **セリフを変える**: `lines.js` を直し、VOICEVOX を起動して `node live-game/tools/build-voice.js`
 
 ## 声のクレジット（必須）

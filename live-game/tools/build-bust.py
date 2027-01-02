@@ -1,80 +1,77 @@
-"""キャラの1枚絵（art/berna-base.png）から、配信で使う絵と表情の部品を作る。
-使い方: python3 tools/build-bust.py   （要: pillow numpy）
-座標はすべて元の絵のピクセル。絵を差し替えたら、目と口の座標を測り直すこと。"""
-import os
+"""GPTで分けてもらったパーツ（art/*.png）を、1枚の部品シートに詰める。  使い方: python3 tools/build-bust.py （要: pillow numpy）
+部品は「元の正面の絵 art/base.png のどこに置くか」で管理する。絵を替えたら PARTS の数字を測り直すこと。"""
+import json, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-K, CROP_H = 0.66, 980           # 縮小率と、使う高さ（机で隠れる下側は捨てる）
-FX, FY, FW, FH = 300, 350, 410, 270  # 表情が変わる範囲
-Q = 4                           # なめらかに描くための拡大率
-src = Image.open('art/berna-base.png').convert('RGBA'); a = np.array(src).astype(float)
-a[..., 3] = np.clip((a[..., 3] - 4) * 255 / 246, 0, 255); src = Image.fromarray(a.astype('uint8'))
-def shrink(im, size):           # 透明部分の色がにじまないように縮める
-    p = np.array(im).astype(float); p[..., :3] *= p[..., 3:] / 255
-    p = np.array(Image.fromarray(p.round().astype('uint8')).resize(size, Image.LANCZOS)).astype(float)
-    p[..., :3] = np.clip(p[..., :3] * 255 / np.maximum(p[..., 3:], 1), 0, 255); return Image.fromarray(p.astype('uint8'))
-shrink(src.crop((0, 0, src.width, CROP_H)), (round(src.width * K), round(CROP_H * K))).save('assets/bust/base.webp', quality=92, alpha_quality=100)
-
-def layer(): return Image.new('RGBA', (FW * Q, FH * Q), (0, 0, 0, 0))
-pt = lambda p: [((x - FX) * Q, (y - FY) * Q) for x, y in p]
-def curve(a, b, c, n=40): return [((1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1]) for t in np.linspace(0, 1, n)]
-def fill(im, pts, color, blur=0):
-    l = layer(); ImageDraw.Draw(l).polygon(pt(pts), fill=color)
-    if blur:
-        m = l.getchannel('A').filter(ImageFilter.GaussianBlur(blur * Q)); l = Image.new('RGBA', l.size, color[:3] + (0,)); l.putalpha(m)
-    im.alpha_composite(l)
-def stroke(im, pts, w0, w1, color):  # 中央が太く、端が細い線
-    d = ImageDraw.Draw(im); n = len(pts)
-    for i, (x, y) in enumerate(pt(pts)):
-        r = (w0 + (w1 - w0) * np.sin(np.pi * i / (n - 1))) * Q / 2; d.ellipse((x - r, y - r, x + r, y + r), fill=color)
-SKIN, LASH = (253, 224, 217, 255), (38, 14, 24, 255)
-EYES = [  # 目を覆う形, 閉じた線（外側・中央・内側）
-    ([(334, 470), (341, 452), (366, 435), (404, 430), (440, 436), (456, 448), (454, 472), (428, 490), (392, 500), (356, 494), (338, 482)], (333, 468), (392, 512), (452, 468)),
-    ([(548, 420), (560, 398), (584, 376), (620, 364), (656, 360), (672, 368), (673, 398), (658, 420), (632, 433), (588, 435), (558, 428)], (673, 384), (626, 447), (556, 418))]
-def lids(up):
-    im = layer()
-    for poly, o, m, i in EYES:
-        fill(im, poly, SKIN, 1.6); mid = (m[0], o[1] + i[1] - m[1] - 4) if up else m
-        stroke(im, curve(o, mid, i, 160), 2.2, 7.5, LASH)
-        if not up:
-            s = 1 if o[0] > i[0] else -1
-            for t, l in ((.12, 10), (.26, 9), (.4, 7)): p = curve(o, mid, i)[int(t * 39)]; stroke(im, curve(p, (p[0] + s * 3, p[1] + l * .7), (p[0] + s * l * .7, p[1] + l), 24), 1, 2.6, LASH)
-    return im
-def wide():
-    im = layer(); face = src.crop((FX, FY, FX + FW, FY + FH)).resize((FW * Q, FH * Q), Image.LANCZOS)
-    for poly, *_ in EYES:
-        xs, ys = zip(*poly); x0, x1, y0, y1 = min(xs) - 4, max(xs) + 4, min(ys) - 4, max(ys) + 4; h = 1.3
-        m = Image.new('L', face.size, 0); ImageDraw.Draw(m).polygon(pt(poly), fill=255); m = m.filter(ImageFilter.GaussianBlur(1.5 * Q)); e = face.copy(); e.putalpha(m)
-        bx = [int(v * Q) for v in (x0 - FX, y0 - FY, x1 - FX, y1 - FY)]; e = e.crop(bx).resize((bx[2] - bx[0], int((bx[3] - bx[1]) * h)), Image.LANCZOS)
-        im.alpha_composite(e, (bx[0], max(0, bx[3] - e.height + 3 * Q)))
-    return im
-def blush(im, k):
-    for x, y in ((385, 522), (640, 462)):
-        l = layer(); g = Image.new('L', l.size, 0); cx, cy = (x - FX) * Q, (y - FY) * Q; ImageDraw.Draw(g).ellipse((cx - 38 * Q, cy - 17 * Q, cx + 38 * Q, cy + 17 * Q), fill=int(255 * k)); l = Image.new('RGBA', l.size, (255, 70, 95, 0)); l.putalpha(g.filter(ImageFilter.GaussianBlur(10 * Q))); im.alpha_composite(l)
-    return im
-def tears(im):
-    for x0, y0, x1, dx in ((372, 500, 386, 0), (625, 437, 644, 4)):
-        fill(im, [(x0, y0), (x1, y0 - 3), (x1 + 3 + dx, y0 + 50), (x1 + 2 + dx, y0 + 78), (x0 + 6 + dx, y0 + 84), (x0 - 1 + dx, y0 + 74), (x0 - 1, y0 + 40)], (150, 215, 255, 215), .8)
-        fill(im, [(x0 + 4, y0 + 6), (x0 + 7, y0 + 6), (x0 + 7 + dx, y0 + 66), (x0 + 4 + dx, y0 + 66)], (255, 255, 255, 235), .5)
-    return im
-# 口。顔の傾きに合わせて回した座標で描く
-ANG = np.radians(-24); MC = (534, 545)
-def rot(pts): return [(MC[0] + x * np.cos(ANG) - y * np.sin(ANG), MC[1] + x * np.sin(ANG) + y * np.cos(ANG)) for x, y in pts]
-def cover(im): t = np.linspace(0, 2 * np.pi, 60); fill(im, rot([(1 + 54 * np.cos(v), 17 * np.sin(v)) for v in t]), (253, 231, 225, 255), 3)
-def mouth(w, top, h, fang=True, wave=0):
-    im = layer(); cover(im)
-    up = curve((-w, -2), (0, top), (w, -4)); lo = curve((w, -4), (w * .72, h * 1.05), (0, h)) + curve((0, h), (-w * .72, h * 1.05), (-w, -2)); shape = rot(up + lo)
-    inner = layer(); fill(inner, shape, (116, 24, 48, 255)); t = np.linspace(0, 2 * np.pi, 60); fill(inner, rot([(w * .66 * np.cos(v), h * .98 + h * .42 * np.sin(v)) for v in t]), (240, 116, 134, 255), .8)
-    if fang: fill(inner, rot([(-w, top * .1 - 2), (w, top * .1 - 4), (w * .9, top * .45 + 5), (0, top * .5 + 6), (-w * .9, top * .45 + 5)]), (255, 252, 250, 255)) if h > 20 else None; fill(inner, rot([(w * .5, 0), (w * .78, -1), (w * .62, 13)]), (255, 252, 250, 255))
-    mk = Image.new('L', inner.size, 0); ImageDraw.Draw(mk).polygon(pt(shape), fill=255); im.paste(inner, (0, 0), Image.composite(inner.getchannel('A'), Image.new('L', inner.size, 0), mk))
-    stroke(im, rot(up), 2.6, 3.4, (74, 20, 32, 255)); stroke(im, rot(lo), 2, 2.8, (110, 34, 50, 255)); return im
-TILES = [layer(), lids(False), lids(True), wide(), tears(lids(False)), blush(layer(), .8),          # 目: ふつう 閉じ にっこり 見開き 泣き 照れ
-         layer(), mouth(25, 5, 12), mouth(29, 5, 21), mouth(33, 5, 33), mouth(25, -16, 48, True), mouth(30, -15, 24, False)]  # 口: 閉じ 小 中 大 絶叫 泣き
-tw, th = round(FW * K), round(FH * K); sheet = Image.new('RGBA', (tw * 6, th * 2))
-for i, t in enumerate(TILES): sheet.paste(shrink(t, (tw, th)), (i % 6 * tw, i // 6 * th))
-sheet.save('assets/bust/faces.webp', quality=92, alpha_quality=100)
-face = src.crop((FX, FY, FX + FW, FY + FH)); demo = Image.new('RGB', (FW * 4, FH * 2), (60, 30, 70))  # 見比べ用
-for i, (e, m) in enumerate([(0, 6), (1, 7), (0, 8), (0, 9), (3, 10), (4, 11), (2, 9), (5, 7)]):
-    f = face.copy(); f.alpha_composite(shrink(TILES[e], (FW, FH))); f.alpha_composite(shrink(TILES[m], (FW, FH))); demo.paste(f, (i % 4 * FW, i // 4 * FH), f)
-demo.save(os.environ.get('DEMO', '/dev/null'), 'PNG')
+K = 0.6   # 元の絵に対する、部品シートの細かさ
+def load(name):
+    a = np.array(Image.open(f'art/{name}.png').convert('RGBA')).astype(float); a[..., 3] = np.clip((a[..., 3] - 40) * 255 / 205, 0, 255); return Image.fromarray(a.astype('uint8'))
+def resize(im, size):  # 透明部分の色をにじませない
+    a = np.array(im).astype('float32'); a[..., :3] *= a[..., 3:] / 255
+    ch = [np.array(Image.fromarray(a[..., i]).resize(size, Image.LANCZOS)) for i in range(4)]; o = np.stack(ch, -1); al = np.clip(o[..., 3:], 0, 255)
+    o[..., :3] = np.where(al > .5, np.clip(o[..., :3] * 255 / np.maximum(al, .5), 0, 255), 0); o[..., 3:] = al; return Image.fromarray(o.astype('uint8'))
+SRC = {n: load(n) for n in ('base', 'hair-front', 'hair-back', 'face', 'body')}
+# 耳はヘッドホンに隠れるので、ピアスの付け根から上を消す（髪のすき間から線が見えてしまうため）
+_f = np.array(SRC['face']); _m = Image.new('L', SRC['face'].size, 0); _d = ImageDraw.Draw(_m)
+for s in (1, -1): _d.polygon([(354 + s * (x - 354), y) for x, y in ((30, 488), (68, 488), (80, 530), (126, 628), (127, 690), (30, 690))], fill=255)
+_f[np.array(_m) > 0] = 0; SRC['face'] = Image.fromarray(_f)
+def biggest(im):  # 切り抜きに混ざった細かいゴミを消す
+    w = im.getchannel('A').point(lambda v: 255 if v > 90 else 0); small = w.resize((im.width // 4 or 1, im.height // 4 or 1), Image.BOX).point(lambda v: 255 if v > 60 else 0); a = np.array(small) > 0
+    lab = np.zeros(a.shape, int); best, bn, n = 0, 0, 0
+    for y, x in zip(*np.nonzero(a)):
+        if lab[y, x]: continue
+        n += 1; st = [(y, x)]; lab[y, x] = n; c = 0
+        while st:
+            v, u = st.pop(); c += 1
+            for dv, du in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                p, q = v + dv, u + du
+                if 0 <= p < a.shape[0] and 0 <= q < a.shape[1] and a[p, q] and not lab[p, q]: lab[p, q] = n; st.append((p, q))
+        if c > bn: best, bn = n, c
+    m = Image.fromarray(((lab == best) * 255).astype('uint8')).filter(ImageFilter.MaxFilter(5)).resize(im.size, Image.BILINEAR).point(lambda v: 255 if v > 100 else 0)
+    o = im.copy(); o.putalpha(Image.fromarray(np.minimum(np.array(im.getchannel('A')), np.array(m)))); return o
+# 名前: (素材, 切り出す四角, 置く位置の基準点[素材側], [元の絵側], 横倍率, 縦倍率)
+E = .625
+PARTS = {
+    'hairBack': ('hair-back', (30, 80, 1175, 1060), (610, 165), (512, 150), .61, .66),
+    'face': ('face', (40, 20, 664, 950), (354, 808), (536, 716), .69, .735),
+    'browL': ('face', (700, 55, 935, 122), (820, 92), (386, 405), .6, .6), 'browR': ('face', (1018, 55, 1235, 122), (1128, 92), (640, 398), .6, .6),
+    'whiteL': ('face', (685, 396, 942, 524), (815, 462), (385, 489), .56, .54), 'whiteR': ('face', (1022, 396, 1272, 524), (1146, 462), (657, 489), .56, .54),
+    'irisL': ('face', (776, 542, 914, 668), (845, 605), (414, 489), .56, .56), 'irisR': ('face', (1046, 542, 1182, 668), (1114, 605), (627, 489), .56, .56),
+    'lashL': ('face', (672, 158, 938, 252), (805, 210), (385, 468), .6, .62), 'lashR': ('face', (1018, 158, 1288, 252), (1150, 210), (657, 468), .6, .62),
+    'mouth0': ('face', (745, 712, 932, 784), (838, 748), (538, 600), .5, .5), 'mouth1': ('face', (1005, 950, 1175, 994), (1090, 966), (538, 600), .42, .5),
+    'mouth2': ('face', (1003, 1022, 1172, 1120), (1087, 1040), (538, 596), .42, .42), 'mouth3': ('face', (1026, 706, 1200, 824), (1113, 730), (538, 592), .48, .5),
+    'hairFront': ('hair-front', (0, 10, 1199, 1290), (592, 90), (512, 112), .62, .574)}
+made = {}
+for n, (s, box, a, b, sx, sy) in PARTS.items():
+    im = SRC[s].crop(box)
+    if n not in ('hairFront', 'mouth0'): im = biggest(im)
+    made[n] = (im, (b[0] + (box[0] - a[0]) * sx, b[1] + (box[1] - a[1]) * sy, (box[2] - box[0]) * sx, (box[3] - box[1]) * sy))
+# ヘッドホンと角は、正面の絵から形をなぞって切り出す
+Q = 3; m = Image.new('L', (1024 * Q, 1536 * Q), 0); d = ImageDraw.Draw(m); P = lambda pts: [(x * Q, y * Q) for x, y in pts]
+cx = 510; outer = [(150, 380), (150, 0), (874, 0), (874, 380)]; inner = [(cx + 297 * np.cos(t), 383 + 285 * np.sin(t)) for t in np.linspace(2 * np.pi, np.pi, 60)]
+d.polygon(P([(874, 640), (874, 0), (150, 0), (150, 640), (283, 640), (296, 630), (272, 560), (262, 500), (256, 440), (248, 408), (212, 400)] + inner[::-1] + [(812, 400), (778, 408), (772, 470), (764, 540), (748, 590), (724, 632), (742, 640)]), fill=255)
+m = m.resize((1024, 1536), Image.LANCZOS); hs = SRC['base'].copy(); hs.putalpha(Image.fromarray(np.minimum(np.array(hs.getchannel('A')), np.array(m)))); box = (150, 0, 874, 645); made['headset'] = (hs.crop(box), (box[0], box[1], box[2] - box[0], box[3] - box[1]))
+# 体は、正面の絵の襟から下をそのまま使う（肩幅と首の太さの比率を守るため）。垂れた毛先だけ避ける
+m = Image.new('L', (1024 * Q, 1536 * Q), 0); ImageDraw.Draw(m).polygon(P([(442, 736), (622, 736), (624, 770), (640, 792), (1024, 792), (1024, 1180), (0, 1180), (0, 792), (428, 792), (441, 776)]), fill=255)
+m = m.resize((1024, 1536), Image.LANCZOS); bd = np.array(SRC['base']); sk = (bd[..., 0] > 200) & (np.arange(1536)[:, None] < 768) & (bd[..., 1] > 105); bd[..., 3] = np.minimum(bd[..., 3], np.array(m)); bd[..., 3][sk] = 0; box = (0, 725, 1024, 1180); made['body'] = (Image.fromarray(bd).crop(box), (0, 725, 1024, 455))
+# 涙と照れは描き足す
+def soft(w, h, fn, blur): im = Image.new('RGBA', (w * 4, h * 4)); fn(ImageDraw.Draw(im)); return resize(im.filter(ImageFilter.GaussianBlur(blur * 4)), (w, h))
+tear = soft(30, 90, lambda g: (g.polygon([(40, 12), (84, 12), (92, 280), (28, 280)], fill=(150, 215, 255, 215)), g.ellipse((20, 236, 100, 340), fill=(150, 215, 255, 225)), g.line([(52, 30), (48, 290)], fill=(255, 255, 255, 240), width=12)), .7); made['tear'] = (tear, (0, 0, 30, 90))
+ba = np.hypot(*np.meshgrid(np.linspace(-1, 1, 110), np.linspace(-1, 1, 56))); bl = np.zeros((56, 110, 4), 'uint8'); bl[..., :3] = (255, 70, 100); bl[..., 3] = np.clip(1 - ba, 0, 1) ** 1.3 * 190; made['blush'] = (Image.fromarray(bl), (0, 0, 110, 56))
+# シートに詰める
+tiles = {n: resize(im, (max(1, round(r[2] * K)), max(1, round(r[3] * K)))) for n, (im, r) in made.items()}
+W = 1024; x = y = row = 2; pos = {}
+for n in sorted(tiles, key=lambda n: -tiles[n].height):
+    t = tiles[n]
+    if x + t.width + 2 > W: x = 2; y += row + 2; row = 0
+    pos[n] = (x, y); x += t.width + 2; row = max(row, t.height)
+H = 1 << int(np.ceil(np.log2(y + row + 2))); sheet = Image.new('RGBA', (W, H))
+for n, t in tiles.items(): sheet.paste(t, pos[n])
+sheet.save('assets/bust/parts.webp', quality=93, alpha_quality=100, exact=False)
+json.dump({'size': [W, H], 'parts': {n: {'src': [*pos[n], *tiles[n].size], 'at': [round(v, 1) for v in made[n][1]]} for n in tiles}}, open('assets/bust/parts.json', 'w'), separators=(',', ':'))
+if os.environ.get('DEMO'):  # 元の絵との見比べ
+    c = Image.new('RGBA', (1024, 1000), (120, 90, 130, 255))
+    for n in ('hairBack', 'face', 'whiteL', 'whiteR', 'irisL', 'irisR', 'lashL', 'lashR', 'mouth0', 'browL', 'browR', 'body', 'hairFront', 'lashL', 'lashR', 'headset'):
+        im, r = made[n]; im = resize(im, (round(r[2]), round(r[3]))); l = Image.new('RGBA', c.size); l.paste(im, (round(r[0]), round(r[1]))); c.alpha_composite(l)
+    b = Image.new('RGBA', c.size, (120, 90, 130, 255)); b.alpha_composite(SRC['base'].crop((0, 0, 1024, 1000))); o = Image.new('RGB', (2048, 1000)); o.paste(b, (0, 0)); o.paste(c, (1024, 0)); o.save(os.environ['DEMO'])
